@@ -16,7 +16,7 @@ The output database is a local artifact. The importer builds into a temporary si
 
 ## Tables and relationships
 
-The importer creates seven source-aligned tables: `brand`, `generic`, `product`, `supplier`, `substance`, `drug_form`, and `route`. It preserves source IDs as text, enforces unique identifier indexes across all seven masters, and creates lookup indexes for common name and relationship lookups. The identifier indexes accelerate the API's linked-table joins and fail the import if a future release contains duplicate IDs. It also records ZIP/file SHA-256 hashes, import time, and row counts in `import_metadata`.
+The importer creates seven source-aligned tables: `brand`, `generic`, `product`, `supplier`, `substance`, `drug_form`, and `route`. It preserves source IDs as text, enforces unique identifier indexes across all seven masters, and creates lookup indexes for common name and relationship lookups. It also builds a SQLite FTS5 trigram index (`brand_search`) over brand, product and generic names for fast substring search. The identifier indexes accelerate linked-table joins and fail the import if a future release contains duplicate IDs. It records ZIP/file SHA-256 hashes, import time, and row counts in `import_metadata`.
 
 Brand relationships:
 - `brand.generic_identifier` → `generic.identifier`
@@ -68,3 +68,10 @@ The 96 unmatched generic references must be surfaced as unresolved source links,
 See the source package's `License.txt`. The package states CC BY 4.0 terms for the flat-file package, allows redistribution and derivative implementation-related products/services within India, and separately subjects SNOMED CT International Release content to applicable SNOMED CT Affiliate License terms. Brand and trade names remain the property of their respective owners. C-DAC disclaims warranties of accuracy, completeness, and currency.
 
 This repository contains the importer only; it does not contain the source archive or imported database.
+
+
+## Search index implementation
+
+For queries of three or more characters, the API uses the FTS5 trigram index to identify candidate brand IDs, then joins back to the source tables and retains the existing ranking and identity response. Queries shorter than three characters use the legacy escaped-LIKE path because a trigram index cannot reliably serve them. Existing databases without the FTS table also continue to use the legacy path; re-import the source package to build the new index.
+
+The FTS index is a derived local search structure, not an additional source of medicine facts. It does not normalize strength, pack size, or clinical equivalence. It increases local database storage and should be benchmarked on the intended hosting platform.
