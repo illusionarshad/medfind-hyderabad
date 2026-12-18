@@ -114,3 +114,21 @@ Until those gates are complete, the public GitHub Pages app remains a research/e
 ## Search implementation note
 
 When the imported database contains the `brand_search` FTS5 trigram table, queries of at least three characters use it for candidate selection. Two-character searches and older databases without that table use escaped SQL LIKE matching. The FTS index only accelerates name matching; the response fields and source limitations remain unchanged.
+
+
+## CDCI-to-DISB enrichment
+
+**Endpoint:** `POST /v1/search/enriched`
+
+Request shape matches `POST /v1/search`, but `limit` defaults to 5 and is capped at 10 because each CDCI result can trigger a DISB medicine lookup and a second generic lookup. The endpoint requires the same server-side `X-API-Key`.
+
+For each CDCI match, the adapter:
+1. Uses the CDCI brand identifier as the candidate DISB medicine identifier only when it is numeric.
+2. Calls the DISB medicine endpoint and checks that returned `medicineSctid` exactly matches the requested CDCI brand identifier.
+3. Only after that exact medicine-ID check, follows the medicine record's own `generic.sctid` to the DISB generic endpoint.
+4. Reports whether that DISB generic identifier equals the CDCI `generic_id`.
+5. Preserves all original CDCI fields and raw DISB medicine/generic fields. It does not overwrite one source with another.
+
+The response adds `disb_source` and a `disb_enrichment` object to each CDCI result. The enrichment status can indicate a found medicine record, no medicine record, an unconfigured/unavailable DISB service, or a non-usable CDCI brand identifier. Each medicine record separately reports medicine identifier match, generic identifier cross-reference result, generic lookup status, and raw DISB records.
+
+An exact identifier cross-reference is not proof of clinical equivalence, pack identity, authorisation, current marketing status, price or stock. If identifiers do not match or are missing, the adapter does not follow the generic link. DISB failure does not erase or invalidate the underlying CDCI search result.
