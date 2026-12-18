@@ -21,6 +21,19 @@ button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:70
 .pill{display:inline-block;background:var(--mint);color:var(--green);padding:4px 9px;border-radius:99px;font-size:12px;font-weight:700}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 20px 26px}
 @media(max-width:420px){h1{font-size:26px}.grid{grid-template-columns:1fr}}
+
+.evidence-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.evidence-grid .wide{grid-column:1/-1}
+textarea.field{min-height:76px;resize:vertical}
+select.field{appearance:auto}
+.records{display:grid;gap:10px;margin-top:12px}
+.record{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfdfc}
+.record h4{margin:0 0 5px;font-size:15px}
+.record p{margin:4px 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.record a{color:var(--green)}
+.danger{background:#fff0ef;color:#9b2820;padding:8px 10px;margin-top:8px}
+@media(max-width:480px){.evidence-grid{grid-template-columns:1fr}.evidence-grid .wide{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -69,6 +82,32 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 20px 26px
 <li>Alternatives are informational matches only, not substitution recommendations. Confirm with the pharmacist.</li>
 <li>No patient or prescription information is requested by this tool.</li>
 </ul></section>
+
+<section class="panel" id="evidence-panel">
+<h2 class="section-title">Capture verified findings</h2>
+<p class="small">Enter facts only after checking the cited source or physical pack. This evidence notebook is stored in this browser on this device; it is not synced to other phones or a server.</p>
+<div class="evidence-grid">
+<div class="wide"><label for="ev-brand">Exact brand / product identity *</label><input id="ev-brand" class="field" placeholder="Brand, strength, form and pack" required></div>
+<div class="wide"><label for="ev-composition">Generic composition + strength</label><textarea id="ev-composition" class="field" placeholder="Ingredient 1 — strength; Ingredient 2 — strength"></textarea></div>
+<div><label for="ev-form">Dosage form</label><input id="ev-form" class="field" placeholder="Tablet / syrup / cream"></div>
+<div><label for="ev-pack">Pack size</label><input id="ev-pack" class="field" placeholder="e.g. 10 tablets"></div>
+<div><label for="ev-maker">Manufacturer / marketer</label><input id="ev-maker" class="field" placeholder="As printed / sourced"></div>
+<div><label for="ev-price">Price (₹)</label><input id="ev-price" class="field" inputmode="decimal" placeholder="Numeric amount"></div>
+<div><label for="ev-price-type">Price evidence type</label><select id="ev-price-type" class="field"><option value="">Not checked</option><option>Printed pack MRP</option><option>NPPA market price</option><option>NPPA ceiling price</option><option>Retailer listing</option></select></div>
+<div><label for="ev-checked">Checked date</label><input id="ev-checked" class="field" type="date"></div>
+<div class="wide"><label for="ev-supplier">Hyderabad supplier / stockist</label><input id="ev-supplier" class="field" placeholder="Name, or leave blank if not identified"></div>
+<div class="wide"><label for="ev-contact">Public phone / address</label><textarea id="ev-contact" class="field" placeholder="Only publicly listed contact details"></textarea></div>
+<div class="wide"><label for="ev-status">Supplier verification status</label><select id="ev-status" class="field"><option value="not_identified">Not identified</option><option value="publicly_listed_authorisation_unconfirmed">Publicly listed — authorisation unconfirmed</option><option value="wholesale_supplier_availability_to_confirm">Wholesale supplier — availability to confirm</option><option value="manufacturer_confirmed_authorised">Manufacturer-confirmed authorised</option></select></div>
+<div class="wide"><label for="ev-source">Source URL(s) *</label><textarea id="ev-source" class="field" placeholder="Paste source URLs; one per line" required></textarea></div>
+<div class="wide"><label for="ev-notes">Verification notes / conflicts</label><textarea id="ev-notes" class="field" placeholder="What did the source actually confirm? Note missing or conflicting details."></textarea></div>
+</div>
+<button class="primary" id="save-evidence">Save evidence record on this device</button>
+<div class="grid" style="margin-top:9px"><button class="secondary" id="export-evidence">Export records as CSV</button><button class="secondary" id="clear-evidence">Clear all local records</button></div>
+<h3 class="section-title" style="margin-top:18px">Saved local records</h3>
+<div class="small" id="record-count">No records saved on this device.</div>
+<div class="records" id="saved-records"></div>
+</section>
+
 </main>
 <footer>MedFind Hyderabad • Research support only • Not a prescribing or substitution tool</footer>
 <script>
@@ -99,5 +138,45 @@ $('share').addEventListener('click',async()=>{
  else if(navigator.clipboard){await navigator.clipboard.writeText(details+'\n'+location.href);$('share').textContent='Copied search details'}
  else $('share').textContent='Use your browser share menu';
 });
+
+const STORAGE_KEY='medfind-hyderabad-evidence-v1';
+const evFields=['brand','composition','form','pack','maker','price','priceType','checked','supplier','contact','status','source','notes'];
+const evLabels={not_identified:'Not identified',publicly_listed_authorisation_unconfirmed:'Publicly listed — authorisation unconfirmed',wholesale_supplier_availability_to_confirm:'Wholesale supplier — availability to confirm',manufacturer_confirmed_authorised:'Manufacturer-confirmed authorised'};
+function readRecords(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){return []}}
+function writeRecords(records){localStorage.setItem(STORAGE_KEY,JSON.stringify(records));renderRecords()}
+function renderRecords(){
+ const records=readRecords(), host=$('saved-records');
+ $('record-count').textContent=records.length+' record(s) stored in this browser.';
+ host.replaceChildren();
+ records.slice().reverse().forEach((r,index)=>{
+  const card=document.createElement('article');card.className='record';
+  const h=document.createElement('h4');h.textContent=r.brand||'Unnamed product';card.append(h);
+  const p=document.createElement('p');p.textContent=[r.composition,r.form,r.pack,r.maker].filter(Boolean).join(' • ')||'Composition / form not entered';card.append(p);
+  const q=document.createElement('p');q.textContent='Price: '+(r.price?('₹'+r.price+' — '+(r.priceType||'type not specified')):'Not recorded')+' | Supplier: '+(r.supplier||'Not identified')+' | '+(evLabels[r.status]||r.status);card.append(q);
+  const n=document.createElement('p');n.textContent='Checked: '+(r.checked||'Date not entered')+' | Sources: '+(r.source||'None entered');card.append(n);
+  const del=document.createElement('button');del.className='danger';del.textContent='Delete this record';del.addEventListener('click',()=>{const all=readRecords();all.splice(records.length-1-index,1);writeRecords(all)});card.append(del);
+  host.append(card);
+ });
+}
+$('save-evidence').addEventListener('click',()=>{
+ const record={};evFields.forEach(k=>{const el=$('ev-'+k);record[k]=el?el.value.trim():''});
+ if(!record.brand||!record.source){alert('Enter the exact product identity and at least one source URL before saving.');return}
+ if(record.status==='manufacturer_confirmed_authorised'&&!/manufacturer|company|official/i.test(record.notes+' '+record.source)){if(!confirm('You selected manufacturer-confirmed authorised. Have you retained direct manufacturer confirmation evidence in the notes or source?'))return}
+ record.savedAt=new Date().toISOString();
+ const all=readRecords();all.push(record);writeRecords(all);
+ $('ev-brand').value='';$('ev-composition').value='';$('ev-form').value='';$('ev-pack').value='';$('ev-maker').value='';$('ev-price').value='';$('ev-price-type').value='';$('ev-checked').value='';$('ev-supplier').value='';$('ev-contact').value='';$('ev-status').value='not_identified';$('ev-source').value='';$('ev-notes').value='';
+});
+$('export-evidence').addEventListener('click',()=>{
+ const records=readRecords();if(!records.length){alert('There are no local records to export.');return}
+ const cols=['brand','composition','form','pack','maker','price','priceType','checked','supplier','contact','status','source','notes','savedAt'];
+ const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv=[cols.join(','),...records.map(r=>cols.map(c=>quote(r[c])).join(','))].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='medfind-hyderabad-evidence.csv';a.click();URL.revokeObjectURL(url);
+});
+$('clear-evidence').addEventListener('click',()=>{if(confirm('Delete every MedFind evidence record stored in this browser?')){localStorage.removeItem(STORAGE_KEY);renderRecords()}});
+$('ev-checked').value=new Date().toISOString().slice(0,10);
+renderRecords();
+
 </script>
 </body></html>
