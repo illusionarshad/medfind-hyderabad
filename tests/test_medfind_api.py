@@ -86,6 +86,10 @@ def test_duplicate_brand_names_remain_separate_records(reference_db):
     con = sqlite3.connect(reference_db)
     con.execute("INSERT INTO brand VALUES ('b2','Example 500 mg tablet','p2','s1','g1','', 'UNKNOWN','20261214')")
     con.execute("INSERT INTO product VALUES ('p2','Example 500 mg tablet')")
+    con.execute(
+        "INSERT INTO brand_search VALUES ('b2', ?, ?, ?)",
+        ("Example 500 mg tablet", "Example 500 mg tablet", "Example ingredient 500 mg tablet"),
+    )
     con.commit()
     con.close()
     results = medfind_api.search_reference("Example 500 mg tablet", 10)
