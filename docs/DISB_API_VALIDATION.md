@@ -123,3 +123,38 @@ Keep pack/price/local-supplier verification as separate evidence layers. Do not 
 3. Add operational protections for a hosted gateway (rate limits, request caps, HTTPS, monitoring, backups, and strict origin controls).
 4. Complete source licence, attribution and SNOMED CT review before distributing source-derived records.
 5. Keep exact pack identity, MRP, retailer price, Hyderabad supplier, stock and authorisation evidence separate from CDCI/DISB reference identity.
+
+
+## Cross-source checks against the supplied data
+
+A local, read-only cross-check was run against the supplied CDCI-derived SQLite database and the locally started DISB v1.26 service. These checks were performed against the actual source indexes, not mocked API fixtures.
+
+### Exact medicine-to-generic link
+
+- CDCI brand identifier: `1855811000189105`
+- CDCI brand: “Esval-Sure 2 mg oral tablet”
+- CDCI generic identifier: `325533008`
+- DISB medicine response `medicineSctid`: `1855811000189105`
+- DISB medicine response `generic.sctid`: `325533008`
+- Result: both identifiers matched exactly across the two sources.
+- DISB medicine response reports manufacturer “Fertilesure Pharma” and licence status `UNKNOWN`.
+- DISB generic response reports estradiol valerate, strength `2/1`, unit `milligram/Tablet`, dose form “Oral tablet” and route “Oral route”.
+
+This validates the identifier-following pattern for this one actual source record. It does not validate every CDCI/DISB cross-reference.
+
+### Multi-component generic composition
+
+A separate actual DISB generic record was checked:
+
+- Generic identifier: `784977002`
+- Source wording: epinephrine 10 microgram/mL and mepivacaine hydrochloride 20 mg/mL solution for injection.
+- CDCI substance identifiers: `387362001+65741009`
+- DISB returned two separate composition entries:
+  - Epinephrine — strength `10/1`, unit `microgram/Milliliter`
+  - Mepivacaine hydrochloride — strength `20/1`, unit `milligram/Milliliter`
+
+This confirms that the composition field can contain multiple ingredient/strength entries. The adapter preserves the complete DISB response array rather than flattening it into a single ingredient or strength.
+
+### Scope of this validation
+
+These checks establish that the selected records exist in both supplied sources and that their identifiers/fields cross-reference as described. They are not a complete reconciliation of all 94,587 CDCI brand records, not clinical validation, and not proof of current licensing, marketing, pack configuration, MRP or availability. The automated GitHub tests still use mocked DISB responses; a private end-to-end API test using the deployed adapter and the local service remains a separate validation item.
