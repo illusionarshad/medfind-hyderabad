@@ -41,8 +41,17 @@ Relationship diagnostics:
 - Brand → Generic unmatched: 96
 - Brand → Product unmatched: 0
 - Brand → Supplier unmatched: 0
+- Generic → Substance unmatched: 0 (all component IDs checked, including multi-substance rows)
+- Generic → Drug Form unmatched: 0
+- Generic → Route unmatched: 0
 
-The unmatched generic references must be surfaced as unresolved source links, not repaired by name matching without a separately reviewed process.
+Additional source-quality observations:
+- All 94,587 BrandMaster rows have licence status `UNKNOWN`.
+- 1,107 case-insensitive trimmed brand-name groups have duplicate names; brand-name search must therefore return disambiguating product/generic details rather than assume a name is unique.
+- Source last-updated values span 2024-04-18 through 2026-12-14 for brands and 2018-01-31 through 2026-12-11 for generics.
+- All brand, generic and supplier names were nonblank in the inspected release.
+
+The 96 unmatched generic references must be surfaced as unresolved source links, not repaired by name matching without a separately reviewed process.
 
 ## Important safeguards
 
