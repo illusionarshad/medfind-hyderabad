@@ -39,7 +39,7 @@ Relationship checks:
 
 The API search logic was exercised against that imported database with sample searches including `Safedox`, `Safedox 200 mg`, `Imatinib mesylate`, and `Dolo`. Returned records included linked generic wording, ingredient names, dose forms, and the source's `UNKNOWN` licence status. These were technical reference lookups, not clinical validation.
 
-A separate fixture-based test suite has three tests covering linked identity resolution, exact-match ranking, and input bounds. The same tests passed locally (3 passed). GitHub Actions CI has been added to run these tests on relevant pushes and pull requests.
+A fixture-based test suite now has seven tests covering linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling and input bounds. The expanded suite passed in GitHub Actions (7 passed).
 
 ## Run locally
 
@@ -76,7 +76,7 @@ Example request body:
 
 Send it as JSON to `POST /v1/search`.
 
-## Not yet deployed
+## Search behavior update (API v0.2)\n\n- Each result includes a `match_basis` label distinguishing exact brand/product matches, brand/product prefixes, generic prefixes, generic substring matches and broader brand/product text matches.\n- Exact brand and product text matches rank ahead of prefix and contains matches.\n- Duplicate brand names remain separate records, ordered deterministically by brand name and source identifier.\n- SQL LIKE wildcard characters supplied by the user are escaped and treated literally.\n- These are text-search categories only; they do not prove equivalent ingredients, strength, dosage form, route, pack or clinical interchangeability.\n- See [SEARCH_API_CONTRACT.md](SEARCH_API_CONTRACT.md) for the client contract and display requirements.\n\n## Not yet deployed
 
 This API is not connected to the public GitHub Pages app and is not hosted on the internet. That is deliberate. Before public deployment, the project still needs:
 - a hosting decision and cost approval;
