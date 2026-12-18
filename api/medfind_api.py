@@ -11,15 +11,39 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
 SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
+
+
+def parse_cors_origins(raw: str | None) -> list[str]:
+    """Parse an explicit browser-origin allow-list; wildcard origins are forbidden."""
+    origins = [origin.strip().rstrip("/") for origin in (raw or "").split(",") if origin.strip()]
+    if "*" in origins:
+        raise ValueError("Wildcard CORS origins are not allowed; configure explicit origins.")
+    return list(dict.fromkeys(origins))
+
+
+CORS_ORIGINS = parse_cors_origins(os.getenv("MEDFIND_CORS_ORIGINS"))
 app = FastAPI(
     title="MedFind Hyderabad Reference API",
     version="0.2.0",
     description="Read-only medicine identity search. Not a price, stock, or prescribing service.",
 )
+
+# Browser access is disabled by default. Configure MEDFIND_CORS_ORIGINS with
+# comma-separated exact origins only when a reviewed frontend is ready.
+if CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        max_age=600,
+    )
 
 
 class SearchRequest(BaseModel):
