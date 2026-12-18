@@ -51,6 +51,8 @@ API routes:
 - `POST /v1/search/enriched` with the same query body; returns a limited CDCI result set enriched through DISB medicine and generic lookups. The default limit is 5 and maximum is 10. Configure `MEDFIND_DISB_BASE_URL` only on the private API host to enable the upstream lookups.
 - `GET /v1/disb/medicine/{sctid}`, `GET /v1/disb/generic/{sctid}` and `GET /v1/disb/substance/{sctid}` for authenticated direct reference lookups
 
+See [Price and exact-pack evidence model](docs/PRICE_PACK_EVIDENCE_MODEL.md) for the required separation of printed pack MRP, NPPA price evidence and retailer listings. This is a design specification only; no price evidence API or live price feed is implemented.
+
 See [Search API contract](docs/SEARCH_API_CONTRACT.md) for request/response fields, match-basis meanings, error behavior and safe frontend display rules.
 
 The service is read-only and returns source identity/provenance fields. It does not return price, live stock, clinical recommendations, or proof of authorised distributorship.
