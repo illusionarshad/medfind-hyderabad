@@ -82,6 +82,29 @@ def create_indexes(connection: sqlite3.Connection) -> None:
         connection.execute(f'CREATE INDEX "{name}" ON "{table}"("{column}")')
 
 
+def create_search_index(connection: sqlite3.Connection) -> None:
+    """Build a trigram FTS index for fast substring search over brand/product/generic names.
+
+    The index stores only source identifiers and searchable names. It does not
+    normalize medicine identity or infer strength/pack size.
+    """
+    connection.execute(
+        "CREATE VIRTUAL TABLE brand_search USING fts5("
+        "brand_id UNINDEXED, brand_name, product_name, generic_name, "
+        "tokenize='trigram')"
+    )
+    connection.execute(
+        """
+        INSERT INTO brand_search(brand_id, brand_name, product_name, generic_name)
+        SELECT b.identifier, b.brand_name, COALESCE(p.product_name, ''),
+               COALESCE(g.generic_name, '')
+        FROM brand b
+        LEFT JOIN product p ON p.identifier = b.product_identifier
+        LEFT JOIN generic g ON g.identifier = b.generic_identifier
+        """
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zip", required=True, type=Path, help="Official CDCI flat-file ZIP")
@@ -147,6 +170,7 @@ def main() -> int:
                 counts[table] = count
 
         create_indexes(con)
+        create_search_index(con)
 
         con.execute("CREATE TABLE import_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         metadata = {
