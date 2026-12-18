@@ -67,4 +67,4 @@ The service is read-only and returns source identity/provenance fields. It does 
 
 Review the source package's included `License.txt` before redistributing any source-derived data. The package includes separate conditions for SNOMED CT content and brand/trade names. This repository currently contains importer/API code and documentation only, not the source dataset.
 
-See `docs/` for package inspection, data-quality, import and DISB validation reports.
+See `docs/` for package inspection, data-quality, import and DISB validation reports. The [production gateway plan](docs/PRODUCTION_GATEWAY_PLAN.md) records the security and deployment gates that must be completed before hosting the API.
