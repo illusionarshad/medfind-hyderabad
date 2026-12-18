@@ -58,6 +58,8 @@ The API requires `MEDFIND_API_KEY` for search requests. The secret belongs only 
 - Exact brand and product text matches rank ahead of prefix and contains matches.
 - Duplicate brand names remain separate records, ordered deterministically by brand name and source identifier.
 - SQL LIKE wildcard characters supplied by the user are escaped and treated literally.
+- Results now explicitly mark `partial_source_identity`, with strength and pack-size gaps surfaced rather than inferred. Strength is not a separate structured field in this source; pack size is not supplied.
+- Linked substance, route and dosage-form names are resolved once per result rather than re-queried while building identity-gap metadata.
 - These are text-search categories only; they do not prove equivalent ingredients, strength, dosage form, route, pack or clinical interchangeability.
 - See [SEARCH_API_CONTRACT.md](SEARCH_API_CONTRACT.md) for the client contract and display requirements.
 
