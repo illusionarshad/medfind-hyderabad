@@ -168,13 +168,16 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             substance_ids = [x for x in (row["substance_identifier"] or "").split("+") if x]
             route_ids = [x for x in (row["route_of_administration"] or "").split("+") if x]
             dose_form_ids = [x for x in (row["dose_form"] or "").split("+") if x]
+            composition_names = _lookup_names(connection, "substance", "identifier", "substance_name", substance_ids)
+            route_names = _lookup_names(connection, "route", "identifier", "route_of_administration", route_ids)
+            dose_forms = _lookup_names(connection, "drug_form", "identifier", "dose_form", dose_form_ids)
             identity_gaps = [
                 "Strength is not supplied as a separate structured field; use the generic source wording verbatim and do not infer a normalized strength.",
                 "Pack size is not supplied in this reference source; verify the exact physical pack separately.",
             ]
-            if not dose_form_ids or len(_lookup_names(connection, "drug_form", "identifier", "dose_form", dose_form_ids)) != len(dose_form_ids):
+            if not dose_form_ids or len(dose_forms) != len(dose_form_ids):
                 identity_gaps.append("One or more dosage-form links are missing or unresolved in the source.")
-            if not substance_ids or len(_lookup_names(connection, "substance", "identifier", "substance_name", substance_ids)) != len(substance_ids):
+            if not substance_ids or len(composition_names) != len(substance_ids):
                 identity_gaps.append("One or more ingredient links are missing or unresolved in the source.")
 
             results.append({
@@ -191,11 +194,11 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
                 "generic_id": row["generic_identifier"],
                 "generic_name": row["generic_name"],
                 "composition_source_ids": substance_ids,
-                "composition_source_names": _lookup_names(connection, "substance", "identifier", "substance_name", substance_ids),
+                "composition_source_names": composition_names,
                 "route_source_ids": route_ids,
-                "route_names": _lookup_names(connection, "route", "identifier", "route_of_administration", route_ids),
+                "route_names": route_names,
                 "dose_form_source_ids": dose_form_ids,
-                "dose_forms": _lookup_names(connection, "drug_form", "identifier", "dose_form", dose_form_ids),
+                "dose_forms": dose_forms,
                 "source_supplier_id": row["supplier_identifier"],
                 "source_supplier_name": row["source_supplier_name"],
                 "license_number": row["license_number"] or None,
