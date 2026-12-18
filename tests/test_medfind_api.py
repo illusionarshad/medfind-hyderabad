@@ -49,6 +49,11 @@ def test_brand_search_returns_linked_identity_and_source_caveats(reference_db):
     assert item["route_names"] == ["Oral route"]
     assert item["license_status"] == "UNKNOWN"
     assert item["match_basis"] == "brand_name_prefix"
+    assert item["source_identity_status"] == "partial_source_identity"
+    assert item["strength"] == {"value": None, "status": "not_separately_structured_in_source"}
+    assert item["pack_size"] == {"value": None, "status": "not_supplied_in_source"}
+    assert any("Strength is not supplied" in gap for gap in item["identity_gaps"])
+    assert any("Pack size is not supplied" in gap for gap in item["identity_gaps"])
     assert any("not evidence" in caveat for caveat in item["limitations"])
     assert "price" not in item
 
