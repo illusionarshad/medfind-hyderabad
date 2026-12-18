@@ -140,6 +140,7 @@ CREATE TABLE regulatory_events (
     checked_at TEXT NOT NULL,
     reviewer_id TEXT NOT NULL,
     supersedes_event_id TEXT,
+    UNIQUE(event_id, supplier_id),
     FOREIGN KEY(supplier_id) REFERENCES suppliers(supplier_id),
     FOREIGN KEY(evidence_id, supplier_id)
         REFERENCES evidence_artifacts(evidence_id, supplier_id),
