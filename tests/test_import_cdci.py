@@ -95,3 +95,27 @@ def test_importer_creates_unique_identifier_indexes_for_every_master():
         else:
             raise AssertionError(f"Duplicate identifier was accepted in {table}")
     connection.close()
+
+
+
+def test_search_index_builds_trigram_name_lookup():
+    spec = importlib.util.spec_from_file_location("import_cdci", IMPORTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    connection = sqlite3.connect(":memory:")
+    connection.executescript("""
+        CREATE TABLE brand (identifier TEXT, brand_name TEXT, product_identifier TEXT, generic_identifier TEXT);
+        CREATE TABLE product (identifier TEXT, product_name TEXT);
+        CREATE TABLE generic (identifier TEXT, generic_name TEXT);
+        INSERT INTO brand VALUES ('b1', 'Safedox 200 mg', 'p1', 'g1');
+        INSERT INTO product VALUES ('p1', 'Safedox 200 mg tablet');
+        INSERT INTO generic VALUES ('g1', 'Cefpodoxime 200 mg tablet');
+    """)
+    module.create_search_index(connection)
+    matches = connection.execute(
+        "SELECT brand_id FROM brand_search WHERE brand_search MATCH ?",
+        ('brand_name : "Safedox" OR product_name : "Safedox" OR generic_name : "Safedox"',),
+    ).fetchall()
+    assert matches == [("b1",)]
+    connection.close()
