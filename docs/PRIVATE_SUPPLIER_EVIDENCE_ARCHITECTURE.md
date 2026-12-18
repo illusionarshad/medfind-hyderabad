@@ -109,3 +109,12 @@ Schema version 1 contains supplier, evidence, ODLS check, manufacturer authorisa
 The schema stores product authorisation scope as JSON text at this stage; application-level validation remains responsible for the structure. A future production migration may normalize product scope into a child table if product-level query requirements justify it. Availability quantity is stored as decimal text to avoid binary floating-point loss.
 
 Tests cover migration idempotency, foreign keys, cross-supplier reference rejection, duplicate evidence hashes, active ODLS identity matching, append-only records, controlled statuses, newer-schema rejection and the absence of seeded supplier contacts. These tests do not constitute a security audit or production readiness approval.
+
+
+## 10. Deterministic internal review queue
+
+A read-only queue builder is available in `api/supplier_review_queue.py`. It derives tasks for unreviewed/on-hold supplier profiles, missing or stale ODLS checks, mismatched/expired licence results, expiring manufacturer authorisations, stale exact-pack availability confirmations and overdue follow-up on pending regulatory events.
+
+The queue requires an explicit timezone-aware `as_of` timestamp, making tests deterministic and preventing hidden dependence on a server clock. Its configurable ODLS review age and expiry horizon are internal operational settings only; they are not statutory renewal periods and do not alter evidence status. Queue generation never updates supplier records or converts missing evidence into a negative or positive claim.
+
+The queue is currently a library function with tests, not a public endpoint or dashboard. It has no automated ODLS access and no scheduled polling.
