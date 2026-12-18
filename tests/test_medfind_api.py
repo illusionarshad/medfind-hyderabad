@@ -45,6 +45,7 @@ def test_brand_search_returns_linked_identity_and_source_caveats(reference_db):
     assert item["dose_forms"] == ["Tablet"]
     assert item["route_names"] == ["Oral route"]
     assert item["license_status"] == "UNKNOWN"
+    assert item["match_basis"] == "brand_name_prefix"
     assert any("not evidence" in caveat for caveat in item["limitations"])
     assert "price" not in item
 
@@ -57,6 +58,27 @@ def test_exact_brand_is_ranked_first(reference_db):
     con.close()
     results = medfind_api.search_reference("Example 500 mg tablet", 10)
     assert results[0]["brand_id"] == "b1"
+    assert results[0]["match_basis"] == "exact_brand_name"
+
+
+def test_generic_search_is_labelled_as_generic_match(reference_db):
+    results = medfind_api.search_reference("ingredient", 10)
+    assert len(results) == 1
+    assert results[0]["match_basis"] == "generic_name_prefix"
+
+
+def test_duplicate_brand_names_remain_separate_records(reference_db):
+    con = sqlite3.connect(reference_db)
+    con.execute("INSERT INTO brand VALUES ('b2','Example 500 mg tablet','p2','s1','g1','', 'UNKNOWN','20261214')")
+    con.execute("INSERT INTO product VALUES ('p2','Example 500 mg tablet')")
+    con.commit()
+    con.close()
+    results = medfind_api.search_reference("Example 500 mg tablet", 10)
+    assert [item["brand_id"] for item in results] == ["b1", "b2"]
+
+
+def test_like_wildcards_are_treated_as_literal_search_characters(reference_db):
+    assert medfind_api._like("100%_test") == r"%100\%\_test%"
 
 
 def test_short_search_is_rejected():
