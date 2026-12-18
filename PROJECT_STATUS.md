@@ -42,3 +42,8 @@ A GitHub Pages workflow is present at `.github/workflows/pages.yml`. A live Page
 3. Add structured result cards, confidence labels, and verification timestamps.
 4. Test against a small set of known brands and compare every field with primary packaging/manufacturer evidence.
 5. Share with the Hyderabad store only after deployment and accuracy checks.
+
+## Deployment check — 19 December 2026
+The latest Pages workflow run (`50379562800`) completed with failure at the `Configure Pages` step. Checkout succeeded; upload and deploy were skipped. The workflow permissions include `pages: write` and `id-token: write`. This is consistent with the Pages site not yet being enabled/configured for this repository. The repository owner must select **Settings → Pages → Build and deployment → Source: GitHub Actions** once. Official GitHub instructions: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+
+The Pages site has not been verified live. After the owner-side setting is saved, the next push/run can be checked for a successful deployment and its HTTPS URL.
