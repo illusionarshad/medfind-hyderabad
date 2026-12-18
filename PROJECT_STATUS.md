@@ -21,6 +21,18 @@ For each search, the production app should return:
 - Treat alternatives as same-composition informational matches, not substitution advice.
 - Clearly flag missing or conflicting evidence for pharmacist confirmation.
 
+## Data-source access findings
+
+The official PIB release describes the ABDM Drug Registry as containing branded drugs, generic drugs and substances, and states that the registry offers open APIs. The official ABDM integration guidance says developers apply through the ABDM sandbox for access to its APIs and documentation; production API keys follow the applicable verification/certification process. The Drug Registry-specific API contract and access requirements still need to be confirmed before implementation. Do not assume that generic ABDM health-record APIs are the Drug Registry API.
+
+Official references:
+- https://www.pib.gov.in/PressReleasePage.aspx?PRID=2278991
+- https://drugregistry.abdm.gov.in/
+- https://sandbox.abdm.gov.in/docs/apis
+- https://abdm.gov.in/strapicms/uploads/HIP_HIU_Guidelines_f85df336ec.pdf
+
+The NPPA Pharma Sahi Daam portal is the primary government price-checking reference. Its public interface requires selecting a suggested brand/formulation and applying relevant strength/dosage/pack filters; do not treat a generic web search as an NPPA result.
+
 ## Deployment status
 A GitHub Pages workflow is present at `.github/workflows/pages.yml`. A live Pages URL has **not** yet been verified. The GitHub connection currently available to this project can create and update repository files but does not expose the Pages site configuration operation.
 
