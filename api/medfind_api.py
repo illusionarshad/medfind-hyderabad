@@ -73,6 +73,16 @@ def _prefix(value: str) -> str:
     return f"{_escape_like(value)}%"
 
 
+def _fts_query(value: str) -> str:
+    """Build a literal FTS5 phrase query across the three searchable name fields."""
+    phrase = '"' + value.replace('"', '""') + '"'
+    return (
+        f"brand_name : {phrase} OR "
+        f"product_name : {phrase} OR "
+        f"generic_name : {phrase}"
+    )
+
+
 def _match_basis(row: sqlite3.Row, query: str) -> str:
     """Explain the text match; this is not a clinical or substitution equivalence."""
     needle = query.casefold()
@@ -122,6 +132,11 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
     try:
         pattern = _like(query)
         prefix = _prefix(query)
+        has_fts = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'brand_search'"
+        ).fetchone() is not None
+        use_fts = has_fts and len(query) >= 3
+
         rows = connection.execute(
             """
             SELECT
@@ -144,9 +159,17 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             LEFT JOIN product p ON p.identifier = b.product_identifier
             LEFT JOIN supplier s ON s.identifier = b.supplier_identifier
             LEFT JOIN generic g ON g.identifier = b.generic_identifier
-            WHERE b.brand_name LIKE ? ESCAPE '\\'
-               OR p.product_name LIKE ? ESCAPE '\\'
-               OR g.generic_name LIKE ? ESCAPE '\\'
+            WHERE (
+                (? = 1 AND b.identifier IN (
+                    SELECT brand_id FROM brand_search WHERE brand_search MATCH ?
+                ))
+                OR
+                (? = 0 AND (
+                    b.brand_name LIKE ? ESCAPE '\\'
+                    OR p.product_name LIKE ? ESCAPE '\\'
+                    OR g.generic_name LIKE ? ESCAPE '\\'
+                ))
+            )
             ORDER BY
                 CASE
                     WHEN lower(b.brand_name) = lower(?) THEN 0
@@ -160,7 +183,13 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
                 b.identifier
             LIMIT ?
             """,
-            (pattern, pattern, pattern, query, query, prefix, prefix, prefix, limit),
+            (
+                1 if use_fts else 0,
+                _fts_query(query) if use_fts else "",
+                0 if use_fts else 1,
+                pattern, pattern, pattern,
+                query, query, prefix, prefix, prefix, limit,
+            ),
         ).fetchall()
 
         results: list[dict[str, Any]] = []
