@@ -224,3 +224,56 @@ def test_database_file_is_not_seeded_with_supplier_contacts(tmp_path):
         assert connection.execute("SELECT COUNT(*) FROM evidence_artifacts").fetchone()[0] == 0
     finally:
         connection.close()
+
+
+def test_regulatory_event_can_be_superseded_without_rewriting_original(tmp_path):
+    _, connection = open_db(tmp_path)
+    try:
+        add_supplier(connection)
+        add_evidence(connection, "e-reg-1", kind="regulatory_notice")
+        add_evidence(connection, "e-reg-2", kind="regulatory_notice")
+        connection.execute(
+            """INSERT INTO regulatory_events
+            (event_id,supplier_id,evidence_id,issuing_authority,notice_reference,notice_date,
+             event_type,factual_summary,legal_outcome,checked_at,reviewer_id)
+            VALUES ('r1','s1','e-reg-1','DCA','Notice 1','2025-06-26','seizure',
+            'Initial notice summary.','investigation_pending','t','reviewer-1')"""
+        )
+        connection.execute(
+            """INSERT INTO regulatory_events
+            (event_id,supplier_id,evidence_id,issuing_authority,notice_reference,notice_date,
+             event_type,factual_summary,legal_outcome,checked_at,reviewer_id,supersedes_event_id)
+            VALUES ('r2','s1','e-reg-2','DCA','Notice 1 update','2025-07-01','court_finding',
+            'Authoritative update supersedes earlier status.','final_finding','t','reviewer-1','r1')"""
+        )
+        assert connection.execute("SELECT COUNT(*) FROM regulatory_events").fetchone()[0] == 2
+        original = connection.execute(
+            "SELECT legal_outcome FROM regulatory_events WHERE event_id='r1'"
+        ).fetchone()[0]
+        assert original == "investigation_pending"
+    finally:
+        connection.close()
+
+
+def test_regulatory_event_cannot_supersede_another_supplier_event(tmp_path):
+    _, connection = open_db(tmp_path)
+    try:
+        add_supplier(connection, "s1")
+        add_supplier(connection, "s2")
+        add_evidence(connection, "e1", "s1", "regulatory_notice")
+        add_evidence(connection, "e2", "s2", "regulatory_notice")
+        connection.execute(
+            """INSERT INTO regulatory_events
+            (event_id,supplier_id,evidence_id,issuing_authority,notice_reference,notice_date,
+             event_type,factual_summary,checked_at,reviewer_id)
+            VALUES ('r1','s1','e1','DCA','N1','2025-06-26','seizure','Summary','t','reviewer-1')"""
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                """INSERT INTO regulatory_events
+                (event_id,supplier_id,evidence_id,issuing_authority,notice_reference,notice_date,
+                 event_type,factual_summary,checked_at,reviewer_id,supersedes_event_id)
+                VALUES ('r2','s2','e2','DCA','N2','2025-07-01','court_finding','Summary','t','reviewer-1','r1')"""
+            )
+    finally:
+        connection.close()
