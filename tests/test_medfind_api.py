@@ -256,3 +256,108 @@ def test_disb_endpoint_maps_upstream_failure(reference_db, monkeypatch):
         "/v1/disb/substance/123", headers={"X-API-Key": "test-only-key"}
     )
     assert response.status_code == 502
+
+
+
+def test_enriched_search_links_exact_medicine_and_generic_identifiers(reference_db, monkeypatch):
+    monkeypatch.setattr(
+        medfind_api,
+        "search_reference",
+        lambda query, limit: [{
+            "brand_id": "1855811000189105",
+            "brand_name": "Esval-Sure",
+            "generic_id": "325533008",
+            "generic_name": "estradiol valerate 2 mg oral tablet",
+        }],
+    )
+
+    def fake_disb(resource, sctid):
+        if resource == "medicine":
+            assert sctid == "1855811000189105"
+            return [{
+                "medicineSctid": "1855811000189105",
+                "medicineName": "Esval-Sure 2 mg oral tablet",
+                "generic": {"sctid": "325533008", "genericName": "estradiol valerate 2 mg oral tablet"},
+                "manufacturer": {"manufacturerName": "Fertilesure Pharma"},
+                "licenseStatus": "UNKNOWN",
+            }]
+        assert resource == "generic"
+        assert sctid == "325533008"
+        return [{
+            "genericSctid": "325533008",
+            "composition": [{"substanceSctid": "96350008", "substanceName": "estradiol valerate", "unit": "milligram/Tablet", "strength": "2/1"}],
+            "doseForm": "Oral tablet",
+            "routeOfAdministration": "Oral route",
+        }]
+
+    monkeypatch.setattr(medfind_api.disb_client, "fetch_disb_resource", fake_disb)
+    response = TestClient(medfind_api.app).post(
+        "/v1/search/enriched",
+        json={"query": "Esval-Sure", "limit": 1},
+        headers={"X-API-Key": "test-only-key"},
+    )
+    assert response.status_code == 200
+    item = response.json()["results"][0]
+    detail = item["disb_enrichment"]["medicine_records"][0]
+    assert item["brand_id"] == "1855811000189105"
+    assert detail["medicine_identifier_match"] is True
+    assert detail["cdci_generic_identifier_match"] is True
+    assert detail["generic_records"][0]["composition"][0]["strength"] == "2/1"
+    assert detail["medicine"]["licenseStatus"] == "UNKNOWN"
+
+
+def test_enriched_search_does_not_follow_mismatched_medicine_identifier(reference_db, monkeypatch):
+    monkeypatch.setattr(
+        medfind_api,
+        "search_reference",
+        lambda query, limit: [{"brand_id": "1855811000189105", "generic_id": "325533008"}],
+    )
+    calls = []
+
+    def fake_disb(resource, sctid):
+        calls.append((resource, sctid))
+        return [{"medicineSctid": "999999999", "generic": {"sctid": "325533008"}}]
+
+    monkeypatch.setattr(medfind_api.disb_client, "fetch_disb_resource", fake_disb)
+    response = TestClient(medfind_api.app).post(
+        "/v1/search/enriched", json={"query": "Esval-Sure"},
+        headers={"X-API-Key": "test-only-key"},
+    )
+    detail = response.json()["results"][0]["disb_enrichment"]["medicine_records"][0]
+    assert detail["medicine_identifier_match"] is False
+    assert detail["generic_lookup_status"] == "medicine_identifier_mismatch_or_missing"
+    assert calls == [("medicine", "1855811000189105")]
+
+
+def test_enriched_search_labels_missing_disb_record(reference_db, monkeypatch):
+    monkeypatch.setattr(
+        medfind_api,
+        "search_reference",
+        lambda query, limit: [{"brand_id": "1855811000189105", "generic_id": "325533008"}],
+    )
+
+    def missing(resource, sctid):
+        raise medfind_api.disb_client.DisbNotFoundError("missing")
+
+    monkeypatch.setattr(medfind_api.disb_client, "fetch_disb_resource", missing)
+    response = TestClient(medfind_api.app).post(
+        "/v1/search/enriched", json={"query": "Esval-Sure"},
+        headers={"X-API-Key": "test-only-key"},
+    )
+    assert response.status_code == 200
+    assert response.json()["results"][0]["disb_enrichment"]["status"] == "medicine_not_found_in_disb"
+
+
+def test_enriched_search_requires_authentication(reference_db):
+    response = TestClient(medfind_api.app).post(
+        "/v1/search/enriched", json={"query": "Example"}
+    )
+    assert response.status_code == 401
+
+
+def test_enriched_search_limits_disb_fanout_to_ten_results(reference_db):
+    response = TestClient(medfind_api.app).post(
+        "/v1/search/enriched", json={"query": "Example", "limit": 11},
+        headers={"X-API-Key": "test-only-key"},
+    )
+    assert response.status_code == 422
