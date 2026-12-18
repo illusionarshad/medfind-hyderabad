@@ -173,7 +173,10 @@ def test_search_endpoint_accepts_configured_server_side_api_key(reference_db):
 
 def test_trigram_search_handles_literal_quotes_and_matches_same_record(reference_db):
     con = sqlite3.connect(reference_db)
-    con.execute("INSERT INTO brand VALUES ('b2','O'Brien 250 mg','p2','s1','g1','', 'UNKNOWN','20261214')")
+    con.execute(
+        "INSERT INTO brand VALUES (?,?,?,?,?,?,?,?)",
+        ("b2", "O'Brien 250 mg", "p2", "s1", "g1", "", "UNKNOWN", "20261214"),
+    )
     con.execute("INSERT INTO product VALUES ('p2',\"O'Brien 250 mg tablet\")")
     con.execute(
         "INSERT INTO brand_search VALUES ('b2', ?, ?, ?)",
