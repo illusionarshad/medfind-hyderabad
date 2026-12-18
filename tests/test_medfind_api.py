@@ -122,3 +122,16 @@ def test_search_http_endpoint_validates_request():
     client = TestClient(medfind_api.app)
     response = client.post("/v1/search", json={"query": "x", "limit": 5})
     assert response.status_code == 422
+
+
+def test_cors_origin_parser_defaults_to_no_browser_origins():
+    assert medfind_api.parse_cors_origins(None) == []
+    assert medfind_api.parse_cors_origins("  https://example.com/ ,https://app.example.com ") == [
+        "https://example.com",
+        "https://app.example.com",
+    ]
+
+
+def test_cors_origin_parser_rejects_wildcard():
+    with pytest.raises(ValueError, match="Wildcard CORS origins"):
+        medfind_api.parse_cors_origins("*")
