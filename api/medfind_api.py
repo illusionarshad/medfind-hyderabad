@@ -43,12 +43,6 @@ def _like(value: str) -> str:
 def _lookup_names(connection: sqlite3.Connection, table: str, id_column: str, name_column: str, ids: list[str]) -> list[str]:
     if not ids:
         return []
-    placeholders = ",".join("?" for _ in ids)
-    rows = connection.execute(
-        f"SELECT {name_column} FROM {table} WHERE {id_column} IN ({placeholders})",
-        ids,
-    ).fetchall()
-    found = {row[0] for row in rows if row[0]}
     # Preserve the order of identifiers supplied by the source generic record.
     names = []
     for identifier in ids:
