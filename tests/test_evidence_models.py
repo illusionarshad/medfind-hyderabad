@@ -150,3 +150,33 @@ def test_evidence_models_reject_unexpected_fields():
             pack_quantity_text="pack wording",
             nppa_ceiling_price=True,
         )
+
+
+
+def test_nppa_dates_must_be_timezone_aware():
+    with pytest.raises(ValidationError):
+        NPPAPriceEvidence(
+            evidence_id="nppa-naive-date",
+            identity_match_status="unresolved",
+            amount="12.50",
+            source_name="NPPA",
+            observed_at=NOW,
+            price_basis="ceiling_price",
+            document_identifier="ORDER-REFERENCE",
+            applicability_wording="Scope as stated in the referenced order",
+            effective_from=datetime(2026, 12, 1),
+        )
+
+
+def test_exact_retailer_match_requires_pack_identity():
+    with pytest.raises(ValidationError):
+        RetailerListingEvidence(
+            evidence_id="retail-exact-without-pack",
+            identity_match_status="exact",
+            amount="99.99",
+            source_name="Example retailer",
+            observed_at=NOW,
+            retailer_name="Example retailer",
+            listing_url="https://example.com/product",
+            pack_quantity_text="pack wording",
+        )
