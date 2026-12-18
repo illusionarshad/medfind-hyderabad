@@ -1,1 +1,66 @@
-# medfind-hyderabad
+# MedFind Hyderabad
+
+A mobile-friendly medicine brand intelligence workspace for checking exact product identity and keeping price and Hyderabad supplier evidence separate.
+
+**Live research workspace:** https://illusionarshad.github.io/medfind-hyderabad/
+
+## Current status
+
+- The public GitHub Pages app is a research/evidence notebook. It does not yet perform automated database search.
+- The official NRCeS/C-DAC CDCI Flat Files package has been inspected. A reproducible SQLite importer is in `tools/import_cdci.py`.
+- A read-only FastAPI reference-search prototype is in `api/medfind_api.py`. It requires a privately imported SQLite database and is not deployed publicly.
+- The official DISB v1.26 service was started locally and its substance, generic and medicine lookup endpoints were smoke-tested. It is not exposed publicly.
+- No source ZIP, extracted source database, DISB JAR or DISB indexes are stored in this public repository.
+
+## Architecture
+
+1. **Reference identity:** CDCI flat files (brand, product, generic, substance, form, route and supplier masters).
+2. **Optional reference service:** DISB v1.26, evaluated locally as a possible additional lookup source.
+3. **Separate evidence layers:** pack MRP, NPPA price evidence, retailer listings, Hyderabad supplier contacts, stock confirmation and distributor authorisation are not inferred from CDCI/DISB.
+4. **Public client:** GitHub Pages static app; a hosted API is a later decision after deployment, privacy, security and licensing review.
+
+## Local API setup
+
+Use Python 3.10+.
+
+Install runtime dependencies:
+
+```bash
+python -m pip install -r requirements-api.txt
+```
+
+Import the official CDCI package to a private local folder (the ZIP is not included in this repository):
+
+```bash
+python tools/import_cdci.py --zip /path/to/CommonDrugCodesForIndia_FlatFilePackage.zip --output ./private-data/medfind_cdci.sqlite
+```
+
+Start the API:
+
+```bash
+MEDFIND_DB_PATH=./private-data/medfind_cdci.sqlite uvicorn api.medfind_api:app --host 127.0.0.1 --port 8000
+```
+
+On Windows PowerShell, set the environment variable with `$env:MEDFIND_DB_PATH=...` before starting Uvicorn.
+
+API routes:
+- `GET /v1/health`
+- `POST /v1/search` with JSON body such as `{"query":"Safedox 200 mg","limit":10}`
+
+The service is read-only and returns source identity/provenance fields. It does not return price, live stock, clinical recommendations, or proof of authorised distributorship.
+
+## Data and safety limitations
+
+- CDCI brand licence status is reproduced as supplied; the inspected release reports `UNKNOWN` for all BrandMaster records.
+- Brand names are not unique; results must be disambiguated by composition, strength, form and exact pack.
+- Ninety-six brand-to-generic references were unmatched in the inspected release. These remain unresolved; they are not repaired through fuzzy matching.
+- Supplier Master is not proof of Hyderabad location, current contact details, stock or authorised distributorship.
+- Missing source fields remain missing. No medicine identity or clinical detail is invented.
+- Verify the physical pack and consult an appropriately qualified pharmacist for clinical questions. Alternatives are informational matches only, never substitution recommendations.
+- Do not enter patient identifiers, prescriptions or other protected health information.
+
+## Licensing
+
+Review the source package's included `License.txt` before redistributing any source-derived data. The package includes separate conditions for SNOMED CT content and brand/trade names. This repository currently contains importer/API code and documentation only, not the source dataset.
+
+See `docs/` for package inspection, data-quality, import and DISB validation reports.
