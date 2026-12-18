@@ -10,7 +10,7 @@ A mobile-friendly medicine brand intelligence workspace for checking exact produ
 - The official NRCeS/C-DAC CDCI Flat Files package has been inspected. A reproducible SQLite importer is in `tools/import_cdci.py`.
 - A read-only FastAPI reference-search prototype is in `api/medfind_api.py`. It requires a privately imported SQLite database and is not deployed publicly.
 - Search API v0.2 labels the reason for each text match, prioritises exact brand/product matches, preserves duplicate source records, and uses an optional FTS5 trigram index for fast substring candidate lookup.
-- The API test suite currently has 22 passing tests, including search-index behaviour, server-side API-key authentication and CORS configuration tests.
+- The API test suite currently has 24 passing tests, including search-index behaviour, server-side API-key authentication and CORS configuration tests.
 - The official DISB v1.26 service was started locally and its substance, generic and medicine lookup endpoints were smoke-tested. It is not exposed publicly.
 - No source ZIP, extracted source database, DISB JAR or DISB indexes are stored in this public repository.
 
