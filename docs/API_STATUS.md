@@ -19,6 +19,8 @@ Search output preserves source IDs and includes:
 
 The API is read-only and does not accept or store patient information. It does not expose clinical indications, contraindications or interaction fields as advice.
 
+Browser-origin controls are implemented using an explicit CORS allow-list. Browser access is disabled when `MEDFIND_CORS_ORIGINS` is unset; configure only comma-separated exact origins when the production client is approved. Wildcard origins are rejected, credentials are disabled, and only GET/POST methods plus the Content-Type header are allowed. CORS is not authentication and does not stop direct non-browser API clients.
+
 ## Local data validation
 
 The importer was run against the uploaded official CDCI ZIP in a local working environment and created a SQLite database outside the repository.
@@ -41,8 +43,8 @@ The API search logic was exercised against that imported database with sample se
 
 ## Automated tests
 
-The expanded API test suite passed in GitHub Actions on commit `84b254dcdd89d4df6e656542653e330da7b7345e`:
-- **11 passed**
+The 11-test API suite passed in GitHub Actions on commit `84b254dcdd89d4df6e656542653e330da7b7345e`. Two additional CORS configuration tests have since been added and are awaiting their GitHub Actions result:
+- **11 passed in the last completed run; 2 new tests pending**
 - Coverage includes linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling, input bounds, HTTP response contract, zero-result response, missing-database health response and invalid HTTP request handling.
 - One dependency deprecation warning was reported by Starlette about using `httpx` with its test client. It did not fail the suite and should be reviewed during dependency maintenance.
 
@@ -97,7 +99,7 @@ This API is not connected to the public GitHub Pages app and is not hosted on th
 - secure handling and installation of the private source-derived SQLite database;
 - a review of the applicable SNOMED CT Affiliate License conditions and attribution;
 - HTTPS, authentication or proportionate abuse controls, rate limits, monitoring and backup;
-- explicit CORS allow-listing for the production client;
+- production CORS origin selection and browser integration testing (the configurable allow-list middleware is implemented);
 - frontend integration and end-to-end testing;
 - a production security review.
 
