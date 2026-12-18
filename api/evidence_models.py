@@ -75,6 +75,13 @@ class NPPAPriceEvidence(PriceEvidenceBase):
     effective_to: datetime | None = None
     applicability_wording: str = Field(min_length=1, max_length=2000)
 
+    @field_validator("document_date", "effective_from", "effective_to")
+    @classmethod
+    def require_timezone_on_nppa_dates(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("NPPA dates must include a timezone offset")
+        return value
+
     @model_validator(mode="after")
     def validate_effective_window(self):
         if self.effective_from and self.effective_to and self.effective_to < self.effective_from:
