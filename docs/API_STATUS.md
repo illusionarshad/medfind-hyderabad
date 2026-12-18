@@ -19,7 +19,9 @@ Search output preserves source IDs and includes:
 
 The API is read-only and does not accept or store patient information. It does not expose clinical indications, contraindications or interaction fields as advice.
 
-Browser-origin controls are implemented using an explicit CORS allow-list. Browser access is disabled when `MEDFIND_CORS_ORIGINS` is unset; configure only comma-separated exact origins when the production client is approved. Wildcard origins are rejected, credentials are disabled, and only GET/POST methods plus the Content-Type header are allowed. CORS is not authentication and does not stop direct non-browser API clients.
+Browser-origin controls are implemented using an explicit CORS allow-list. Browser access is disabled when `MEDFIND_CORS_ORIGINS` is unset; configure only comma-separated exact origins when the production client is approved. Wildcard origins are rejected, credentials are disabled, and only GET/POST methods plus Content-Type/X-API-Key headers are allowed. CORS is not authentication and does not stop direct non-browser API clients.
+
+Search now requires the `X-API-Key` header and a server-side `MEDFIND_API_KEY` environment secret. An unset server key fails closed with 503; missing or incorrect request keys receive 401. The comparison uses `secrets.compare_digest`. The key must never be shipped in GitHub Pages JavaScript or another public client; a future public app needs a trusted backend gateway that keeps this key private. The health endpoint remains unauthenticated and reveals only database readiness.
 
 ## Local data validation
 
@@ -100,7 +102,7 @@ This API is not connected to the public GitHub Pages app and is not hosted on th
 - a hosting decision and cost approval;
 - secure handling and installation of the private source-derived SQLite database;
 - a review of the applicable SNOMED CT Affiliate License conditions and attribution;
-- HTTPS, authentication or proportionate abuse controls, rate limits, monitoring and backup;
+- rate limiting, monitoring, backup and a production gateway that protects the server-side API key;
 - production CORS origin selection and browser integration testing (the configurable allow-list middleware is implemented);
 - frontend integration and end-to-end testing;
 - a production security review.
