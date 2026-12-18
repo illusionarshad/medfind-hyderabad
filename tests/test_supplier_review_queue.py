@@ -84,7 +84,7 @@ def test_queue_flags_stale_availability_and_expiring_authorisation(tmp_path):
             '2026-12-25T00:00:00+00:00','r1')"""
         )
         items = build_review_queue(db, as_of=datetime(2026, 12, 19, tzinfo=timezone.utc))
-    assert {item.review_type for item in items} == {"product_availability", "manufacturer_authorisation"}
+    assert {item.review_type for item in items} == {"odls_licence", "product_availability", "manufacturer_authorisation"}
 
 
 def test_queue_is_read_only_and_does_not_change_review_status(tmp_path):
