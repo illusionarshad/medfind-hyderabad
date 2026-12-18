@@ -16,7 +16,7 @@ The output database is a local artifact. The importer builds into a temporary si
 
 ## Tables and relationships
 
-The importer creates seven source-aligned tables: `brand`, `generic`, `product`, `supplier`, `substance`, `drug_form`, and `route`. It preserves source IDs as text and creates indexes for common name and relationship lookups. It also records ZIP/file SHA-256 hashes, import time, and row counts in `import_metadata`.
+The importer creates seven source-aligned tables: `brand`, `generic`, `product`, `supplier`, `substance`, `drug_form`, and `route`. It preserves source IDs as text, enforces unique identifier indexes across all seven masters, and creates lookup indexes for common name and relationship lookups. The identifier indexes accelerate the API's linked-table joins and fail the import if a future release contains duplicate IDs. It also records ZIP/file SHA-256 hashes, import time, and row counts in `import_metadata`.
 
 Brand relationships:
 - `brand.generic_identifier` → `generic.identifier`
