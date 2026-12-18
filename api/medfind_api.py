@@ -6,16 +6,18 @@ does not provide clinical advice, price, stock, or distributor authorisation.
 from __future__ import annotations
 
 import os
+import secrets
 import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
 SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
+API_KEY = os.getenv("MEDFIND_API_KEY", "").strip()
 
 
 def parse_cors_origins(raw: str | None) -> list[str]:
@@ -214,7 +216,15 @@ def health() -> dict[str, str]:
 
 
 @app.post("/v1/search")
-def search(request: SearchRequest) -> dict[str, Any]:
+def search(
+    request: SearchRequest,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict[str, Any]:
+    # Fail closed if an operator has not configured a server-side key.
+    if not API_KEY:
+        raise HTTPException(status_code=503, detail="Search API authentication is not configured")
+    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
     try:
         matches = search_reference(request.query, request.limit)
     except FileNotFoundError as exc:
