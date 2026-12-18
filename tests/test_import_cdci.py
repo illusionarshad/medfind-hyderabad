@@ -119,3 +119,40 @@ def test_search_index_builds_trigram_name_lookup():
     ).fetchall()
     assert matches == [("b1",)]
     connection.close()
+
+
+
+def test_normalize_source_row_rejects_nonempty_extra_columns():
+    spec = importlib.util.spec_from_file_location("import_cdci", IMPORTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.normalize_source_row(["a", "b"], 3, "sample.txt", 2) == ["a", "b", ""]
+    assert module.normalize_source_row(["a", "b", "", ""], 2, "sample.txt", 3) == ["a", "b"]
+    try:
+        module.normalize_source_row(["a", "b", "unexpected"], 2, "sample.txt", 4)
+    except ValueError as exc:
+        assert "unexpected non-empty extra column" in str(exc)
+    else:
+        raise AssertionError("Unexpected non-empty source column was silently discarded")
+
+
+def test_search_index_reports_missing_fts5_without_blocking_import():
+    spec = importlib.util.spec_from_file_location("import_cdci", IMPORTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    connection = sqlite3.connect(":memory:")
+    connection.execute("CREATE TABLE brand (identifier TEXT, brand_name TEXT, product_identifier TEXT, generic_identifier TEXT)")
+    connection.execute("CREATE TABLE product (identifier TEXT, product_name TEXT)")
+    connection.execute("CREATE TABLE generic (identifier TEXT, generic_name TEXT)")
+    original = connection.execute
+
+    class NoFtsConnection:
+        def execute(self, sql, parameters=()):
+            if "CREATE VIRTUAL TABLE brand_search" in sql:
+                raise sqlite3.OperationalError("no such module: fts5")
+            return original(sql, parameters)
+
+    assert module.create_search_index(NoFtsConnection()) is False
+    connection.close()
