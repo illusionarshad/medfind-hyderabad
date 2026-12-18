@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import sqlite3
 import zipfile
@@ -23,6 +24,16 @@ FILES = {
     "supplier": "SupplierMaster.txt",
     "drug_form": "DrugFormMaster.txt",
     "route": "RouteOfAdministrationMaster.txt",
+}
+
+SOURCE_HEADERS = {
+    "substance": ["Identifier", "Substance Name", "CAS Number", "UNII", "Substance Description", "Molecular Weight", "Toxicity", "SMILE", "InChI", "IUPAC Name", "Molecular Formula", "last_updated_on"],
+    "generic": ["Identifier", "Generic Name", "Substance Identifier", "Route of Administration", "Dose Form", "Therapeutic Role", "Indication", "Contra Indication", "Interaction with Drugs", "Classification of Drugs", "Source/ Regulatory", "last_updated_on"],
+    "brand": ["Identifier", "Brand Name", "Product Identifier", "Supplier Identifier", "Generic Identifier", "License Number", "License Status", "Excipient", "last_updated_on"],
+    "product": ["Identifier", "Product Name"],
+    "supplier": ["Identifier", "Supplier Name", "Country"],
+    "drug_form": ["Identifier", "Dose Form"],
+    "route": ["Identifier", "RouteOfAdministration"],
 }
 
 SCHEMA = {
@@ -67,14 +78,17 @@ def main() -> int:
                     raise ValueError(f"Expected exactly one {basename}; found {len(matches)}")
                 raw = archive.read(matches[0])
                 hashes[basename] = sha256(raw)
-                rows = csv.reader(raw.decode("utf-8-sig").splitlines(), delimiter="\\t")
+                rows = csv.reader(io.StringIO(raw.decode("utf-8-sig")), delimiter="\\t")
                 headers = next(rows, [])
                 # A few source files have a trailing tab; ignore unnamed trailing columns.
                 while headers and headers[-1] == "":
                     headers.pop()
                 expected = SCHEMA[table]
-                if len(headers) != len(expected):
-                    raise ValueError(f"{basename}: expected {len(expected)} columns, got {len(headers)}: {headers}")
+                expected_headers = SOURCE_HEADERS[table]
+                if headers != expected_headers:
+                    raise ValueError(
+                        f"{basename}: source header changed. Expected {expected_headers}; got {headers}"
+                    )
 
                 columns = ", ".join(f'"{column}" TEXT' for column in expected)
                 con.execute(f'CREATE TABLE "{table}" ({columns})')
