@@ -15,6 +15,8 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from api import disb_client
+
 DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
 SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
 API_KEY = os.getenv("MEDFIND_API_KEY", "").strip()
@@ -282,3 +284,58 @@ def search(
         "results": matches,
         "disclaimer": "Reference search only. Not clinical advice, a price quote, stock confirmation, or distributor authorisation.",
     }
+
+
+
+def _disb_lookup(resource: str, sctid: str, x_api_key: str | None) -> dict[str, Any]:
+    if not API_KEY:
+        raise HTTPException(status_code=503, detail="Search API authentication is not configured")
+    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    try:
+        records = disb_client.fetch_disb_resource(resource, sctid)
+    except disb_client.DisbNotConfiguredError as exc:
+        raise HTTPException(status_code=503, detail="DISB reference service is not configured") from exc
+    except disb_client.DisbNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="No DISB record for this identifier") from exc
+    except disb_client.DisbUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="DISB reference service is unavailable or returned invalid data") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        "source": "NRCeS DISB v1.26",
+        "resource": resource,
+        "sctid": sctid,
+        "count": len(records),
+        "results": records,
+        "limitations": [
+            "Reference content only; not clinical advice or a prescribing recommendation.",
+            "Source fields and update dates are returned as supplied and are not independently validated.",
+            "No pack-size, MRP, retail-price, live-stock, local-distributor, or authorisation confirmation is provided by this lookup.",
+        ],
+    }
+
+
+@app.get("/v1/disb/medicine/{sctid}")
+def disb_medicine(
+    sctid: str,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict[str, Any]:
+    return _disb_lookup("medicine", sctid, x_api_key)
+
+
+@app.get("/v1/disb/generic/{sctid}")
+def disb_generic(
+    sctid: str,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict[str, Any]:
+    return _disb_lookup("generic", sctid, x_api_key)
+
+
+@app.get("/v1/disb/substance/{sctid}")
+def disb_substance(
+    sctid: str,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict[str, Any]:
+    return _disb_lookup("substance", sctid, x_api_key)
