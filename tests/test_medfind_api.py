@@ -34,6 +34,7 @@ def reference_db(tmp_path, monkeypatch):
     con.commit()
     con.close()
     monkeypatch.setattr(medfind_api, "DB_PATH", path)
+    monkeypatch.setattr(medfind_api, "API_KEY", "test-only-key")
     return path
 
 
@@ -96,7 +97,7 @@ def test_limit_is_bounded():
 
 def test_search_http_endpoint_returns_contract_envelope(reference_db):
     client = TestClient(medfind_api.app)
-    response = client.post("/v1/search", json={"query": "Example", "limit": 5})
+    response = client.post("/v1/search", json={"query": "Example", "limit": 5}, headers={"X-API-Key": "test-only-key"})
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 1
@@ -106,7 +107,7 @@ def test_search_http_endpoint_returns_contract_envelope(reference_db):
 
 def test_search_http_endpoint_distinguishes_zero_matches(reference_db):
     client = TestClient(medfind_api.app)
-    response = client.post("/v1/search", json={"query": "NoSuchMedicine", "limit": 5})
+    response = client.post("/v1/search", json={"query": "NoSuchMedicine", "limit": 5}, headers={"X-API-Key": "test-only-key"})
     assert response.status_code == 200
     assert response.json()["count"] == 0
 
@@ -120,7 +121,7 @@ def test_health_endpoint_reports_missing_database_as_unavailable(tmp_path, monke
 
 def test_search_http_endpoint_validates_request():
     client = TestClient(medfind_api.app)
-    response = client.post("/v1/search", json={"query": "x", "limit": 5})
+    response = client.post("/v1/search", json={"query": "x", "limit": 5}, headers={"X-API-Key": "test-only-key"})
     assert response.status_code == 422
 
 
@@ -135,3 +136,23 @@ def test_cors_origin_parser_defaults_to_no_browser_origins():
 def test_cors_origin_parser_rejects_wildcard():
     with pytest.raises(ValueError, match="Wildcard CORS origins"):
         medfind_api.parse_cors_origins("*")
+
+
+def test_search_endpoint_fails_closed_when_api_key_is_not_configured(reference_db, monkeypatch):
+    monkeypatch.setattr(medfind_api, "API_KEY", "")
+    response = TestClient(medfind_api.app).post("/v1/search", json={"query": "Example"})
+    assert response.status_code == 503
+
+
+def test_search_endpoint_rejects_missing_or_invalid_api_key(reference_db):
+    client = TestClient(medfind_api.app)
+    payload = {"query": "Example"}
+    assert client.post("/v1/search", json=payload).status_code == 401
+    assert client.post("/v1/search", json=payload, headers={"X-API-Key": "wrong"}).status_code == 401
+
+
+def test_search_endpoint_accepts_configured_server_side_api_key(reference_db):
+    response = TestClient(medfind_api.app).post(
+        "/v1/search", json={"query": "Example"}, headers={"X-API-Key": "test-only-key"}
+    )
+    assert response.status_code == 200
