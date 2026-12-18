@@ -93,7 +93,7 @@ select.field{appearance:auto}
 <div><label for="ev-pack">Pack size</label><input id="ev-pack" class="field" placeholder="e.g. 10 tablets"></div>
 <div><label for="ev-maker">Manufacturer / marketer</label><input id="ev-maker" class="field" placeholder="As printed / sourced"></div>
 <div><label for="ev-price">Price (₹)</label><input id="ev-price" class="field" inputmode="decimal" placeholder="Numeric amount"></div>
-<div><label for="ev-price-type">Price evidence type</label><select id="ev-price-type" class="field"><option value="">Not checked</option><option>Printed pack MRP</option><option>NPPA market price</option><option>NPPA ceiling price</option><option>Retailer listing</option></select></div>
+<div><label for="ev-priceType">Price evidence type</label><select id="ev-priceType" class="field"><option value="">Not checked</option><option>Printed pack MRP</option><option>NPPA market price</option><option>NPPA ceiling price</option><option>Retailer listing</option></select></div>
 <div><label for="ev-checked">Checked date</label><input id="ev-checked" class="field" type="date"></div>
 <div class="wide"><label for="ev-supplier">Hyderabad supplier / stockist</label><input id="ev-supplier" class="field" placeholder="Name, or leave blank if not identified"></div>
 <div class="wide"><label for="ev-contact">Public phone / address</label><textarea id="ev-contact" class="field" placeholder="Only publicly listed contact details"></textarea></div>
@@ -164,7 +164,7 @@ $('save-evidence').addEventListener('click',()=>{
  if(record.status==='manufacturer_confirmed_authorised'&&!/manufacturer|company|official/i.test(record.notes+' '+record.source)){if(!confirm('You selected manufacturer-confirmed authorised. Have you retained direct manufacturer confirmation evidence in the notes or source?'))return}
  record.savedAt=new Date().toISOString();
  const all=readRecords();all.push(record);writeRecords(all);
- $('ev-brand').value='';$('ev-composition').value='';$('ev-form').value='';$('ev-pack').value='';$('ev-maker').value='';$('ev-price').value='';$('ev-price-type').value='';$('ev-checked').value='';$('ev-supplier').value='';$('ev-contact').value='';$('ev-status').value='not_identified';$('ev-source').value='';$('ev-notes').value='';
+ $('ev-brand').value='';$('ev-composition').value='';$('ev-form').value='';$('ev-pack').value='';$('ev-maker').value='';$('ev-price').value='';$('ev-priceType').value='';$('ev-checked').value='';$('ev-supplier').value='';$('ev-contact').value='';$('ev-status').value='not_identified';$('ev-source').value='';$('ev-notes').value='';
 });
 $('export-evidence').addEventListener('click',()=>{
  const records=readRecords();if(!records.length){alert('There are no local records to export.');return}
