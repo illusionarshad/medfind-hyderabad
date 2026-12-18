@@ -55,6 +55,11 @@ class SearchRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
 
 
+class EnrichedSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=100, description="Brand, product, or generic name")
+    limit: int = Field(default=5, ge=1, le=10, description="Maximum CDCI matches to enrich; each can trigger DISB lookups")
+
+
 def _connect() -> sqlite3.Connection:
     if not DB_PATH.is_file():
         raise FileNotFoundError(f"Reference database not found at {DB_PATH}")
@@ -339,3 +344,102 @@ def disb_substance(
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> dict[str, Any]:
     return _disb_lookup("substance", sctid, x_api_key)
+
+
+
+def _enrich_cdci_match(match: dict[str, Any]) -> dict[str, Any]:
+    """Attach DISB detail without replacing or silently reconciling CDCI identity."""
+    item = dict(match)
+    item["disb_enrichment"] = {
+        "status": "not_attempted",
+        "medicine_records": [],
+        "limitations": [
+            "CDCI and DISB values are preserved separately; no source value is silently overwritten.",
+            "A matching generic identifier is a source cross-reference, not clinical equivalence or pack identity.",
+            "Pack size, MRP, retail price, stock, local supplier and authorisation are not supplied by this enrichment.",
+        ],
+    }
+    brand_id = str(match.get("brand_id") or "")
+    if not brand_id.isdigit():
+        item["disb_enrichment"]["status"] = "cdci_brand_identifier_not_usable_as_sctid"
+        return item
+
+    try:
+        medicine_records = disb_client.fetch_disb_resource("medicine", brand_id)
+    except disb_client.DisbNotFoundError:
+        item["disb_enrichment"]["status"] = "medicine_not_found_in_disb"
+        return item
+    except disb_client.DisbNotConfiguredError:
+        item["disb_enrichment"]["status"] = "disb_not_configured"
+        return item
+    except disb_client.DisbUpstreamError:
+        item["disb_enrichment"]["status"] = "disb_unavailable"
+        return item
+
+    enriched_medicines = []
+    for medicine in medicine_records:
+        medicine_sctid = str(medicine.get("medicineSctid") or "")
+        generic_ref = medicine.get("generic")
+        generic_sctid = str(generic_ref.get("sctid") or "") if isinstance(generic_ref, dict) else ""
+        record = {
+            "medicine": medicine,
+            "medicine_identifier_match": medicine_sctid == brand_id if medicine_sctid else False,
+            "generic_identifier": generic_sctid or None,
+            "cdci_generic_identifier_match": (
+                generic_sctid == str(match.get("generic_id"))
+                if generic_sctid and match.get("generic_id") is not None else None
+            ),
+            "generic_records": [],
+            "generic_lookup_status": "not_attempted",
+        }
+        if not generic_sctid:
+            record["generic_lookup_status"] = "generic_identifier_not_supplied_by_disb"
+        else:
+            try:
+                record["generic_records"] = disb_client.fetch_disb_resource("generic", generic_sctid)
+                record["generic_lookup_status"] = "found" if record["generic_records"] else "no_record_returned"
+            except disb_client.DisbNotFoundError:
+                record["generic_lookup_status"] = "generic_not_found_in_disb"
+            except disb_client.DisbNotConfiguredError:
+                record["generic_lookup_status"] = "disb_not_configured"
+            except disb_client.DisbUpstreamError:
+                record["generic_lookup_status"] = "disb_unavailable"
+        enriched_medicines.append(record)
+
+    item["disb_enrichment"] = {
+        "status": "found" if enriched_medicines else "no_medicine_record_returned",
+        "medicine_records": enriched_medicines,
+        "limitations": [
+            "CDCI and DISB values are preserved separately; no source value is silently overwritten.",
+            "A matching generic identifier is a source cross-reference, not clinical equivalence or pack identity.",
+            "Pack size, MRP, retail price, stock, local supplier and authorisation are not supplied by this enrichment.",
+        ],
+    }
+    return item
+
+
+@app.post("/v1/search/enriched")
+def search_enriched(
+    request: EnrichedSearchRequest,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict[str, Any]:
+    if not API_KEY:
+        raise HTTPException(status_code=503, detail="Search API authentication is not configured")
+    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    try:
+        matches = search_reference(request.query, request.limit)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail="Reference database is not installed") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    enriched = [_enrich_cdci_match(match) for match in matches]
+    return {
+        "query": request.query.strip(),
+        "count": len(enriched),
+        "source": SOURCE_RELEASE,
+        "disb_source": "NRCeS DISB v1.26",
+        "results": enriched,
+        "disclaimer": "Reference identity enrichment only. Not clinical advice, a substitution recommendation, a price quote, stock confirmation, or distributor authorisation.",
+    }
