@@ -375,6 +375,9 @@ def _enrich_cdci_match(match: dict[str, Any]) -> dict[str, Any]:
     except disb_client.DisbUpstreamError:
         item["disb_enrichment"]["status"] = "disb_unavailable"
         return item
+    except ValueError:
+        item["disb_enrichment"]["status"] = "disb_configuration_error"
+        return item
 
     enriched_medicines = []
     for medicine in medicine_records:
@@ -392,7 +395,9 @@ def _enrich_cdci_match(match: dict[str, Any]) -> dict[str, Any]:
             "generic_records": [],
             "generic_lookup_status": "not_attempted",
         }
-        if not generic_sctid:
+        if not medicine_sctid or medicine_sctid != brand_id:
+            record["generic_lookup_status"] = "medicine_identifier_mismatch_or_missing"
+        elif not generic_sctid:
             record["generic_lookup_status"] = "generic_identifier_not_supplied_by_disb"
         else:
             try:
@@ -404,6 +409,8 @@ def _enrich_cdci_match(match: dict[str, Any]) -> dict[str, Any]:
                 record["generic_lookup_status"] = "disb_not_configured"
             except disb_client.DisbUpstreamError:
                 record["generic_lookup_status"] = "disb_unavailable"
+            except ValueError:
+                record["generic_lookup_status"] = "disb_configuration_error"
         enriched_medicines.append(record)
 
     item["disb_enrichment"] = {
