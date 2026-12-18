@@ -1,0 +1,102 @@
+# MedFind Hyderabad — Search API contract
+
+**Contract version:** 0.2  
+**Implementation:** `api/medfind_api.py`  
+**Status:** Local prototype; not publicly hosted
+
+This document defines the current read-only medicine-reference search response for the future mobile client. It does not authorize public deployment or redistribution of the source dataset.
+
+## Endpoint
+
+`POST /v1/search`
+
+Request JSON:
+
+```json
+{
+  "query": "Safedox 200 mg",
+  "limit": 10
+}
+```
+
+- `query`: required string, 2–100 characters after trimming.
+- `limit`: optional integer, defaults to 20; allowed range 1–50.
+- Search text is matched against CDCI brand name, product name and generic name.
+- SQL LIKE metacharacters `%` and `_` are escaped and treated as literal characters.
+
+## Response envelope
+
+```json
+{
+  "query": "Safedox 200 mg",
+  "count": 1,
+  "source": "NRCeS CDCI Flat Files (December 2026)",
+  "results": [],
+  "disclaimer": "Reference search only. Not clinical advice, a price quote, stock confirmation, or distributor authorisation."
+}
+```
+
+Each result contains:
+
+| Field | Meaning |
+|---|---|
+| `source` | Dataset/release label configured by the service |
+| `match_basis` | Text match category described below |
+| `brand_id`, `brand_name` | CDCI brand identifier and source name |
+| `product_id`, `product_name` | Linked CDCI product identifier and source name |
+| `generic_id`, `generic_name` | Linked generic identifier and source wording |
+| `composition_source_ids` | Source substance identifiers, preserving source order |
+| `composition_source_names` | Resolved substance names; missing links remain absent |
+| `route_source_ids`, `route_names` | Source route identifiers and resolved names |
+| `dose_form_source_ids`, `dose_forms` | Source dosage-form identifiers and resolved names |
+| `source_supplier_id`, `source_supplier_name` | CDCI supplier master link; not a local distributor claim |
+| `license_number`, `license_status` | Source-provided values; not independently verified |
+| `brand_source_updated`, `generic_source_updated` | Source update dates |
+| `limitations` | Safety and interpretation caveats for the result |
+
+### Match-basis values
+
+- `exact_brand_name`
+- `exact_product_name`
+- `brand_name_prefix`
+- `product_name_prefix`
+- `generic_name_prefix`
+- `generic_name_contains`
+- `brand_or_product_name_contains`
+
+Match basis explains why text was returned. It does **not** establish equivalence, clinical interchangeability, same strength, same dosage form or same pack.
+
+## Ranking
+
+The service ranks exact brand and exact product text matches first, then brand/product prefixes, then generic prefixes, then broader text matches. Ties are ordered by brand name and source identifier. Duplicate brand names remain separate records.
+
+The service does not currently accept structured strength, dosage-form or pack-size filters. The generic name is returned as source wording and must not be parsed into authoritative strength/form fields by guessing.
+
+## Error behavior
+
+| HTTP status | Meaning |
+|---|---|
+| `200` | Search completed; `count: 0` means no text matches in this reference source, not proof that a medicine does not exist |
+| `422` | Invalid query or limit |
+| `503` | Private reference database is unavailable or not installed |
+
+The client must distinguish a valid zero-result response from a failed/unavailable request. It must never convert a timeout, network error or 503 into “medicine not found”.
+
+## Required client behavior
+
+1. Label the dataset and release on every result list.
+2. Show the match basis in plain language (for example, “Brand name starts with your search” or “Generic-name text match”).
+3. Present brand, product and generic source names separately.
+4. Keep ingredient identifiers/names, route and dosage form linked to their source records.
+5. Keep every duplicate brand record separate; disambiguate using source identity, composition, strength/form wording and pack evidence when available.
+6. Never infer pack size, current MRP, retailer price, Hyderabad availability or authorised distributor status from this API.
+7. Display `UNKNOWN` licence status as unknown; do not turn it into approved/valid.
+8. If any required identity field is missing, show “Not supplied in source” rather than completing it through inference.
+9. Do not show alternatives as recommendations. Any future candidate list requires exact ingredient, strength, dosage form and relevant route checks plus pharmacist confirmation.
+10. Do not collect patient identifiers, prescriptions or other PHI.
+
+## Deployment gate
+
+Before the client calls a hosted API, the project must complete source-license/attribution review, select an approved private-data hosting model, configure HTTPS, authentication or abuse controls, rate limits, monitoring, backups and a strict CORS allow-list. The source-derived SQLite database must remain outside the public GitHub repository.
+
+Until those gates are complete, the public GitHub Pages app remains a research/evidence notebook and must not imply that live CDCI search is available.
