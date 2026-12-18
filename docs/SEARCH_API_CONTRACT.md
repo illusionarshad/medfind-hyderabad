@@ -104,6 +104,12 @@ The client must distinguish a valid zero-result response from a failed/unavailab
 9. Do not show alternatives as recommendations. Any future candidate list requires exact ingredient, strength, dosage form and relevant route checks plus pharmacist confirmation.
 10. Do not collect patient identifiers, prescriptions or other PHI.
 
+## Price evidence boundary
+
+Typed validation models are defined in `api/evidence_models.py` for printed pack MRP, NPPA price evidence and retailer listings. They deliberately use different required fields and price-basis values; printed pack MRP requires exact pack identity and direct pack evidence. These models are validation building blocks only: they do not persist evidence, verify source authenticity, expose price endpoints, or provide a live price feed.
+
+See [Price and exact-pack evidence model](PRICE_PACK_EVIDENCE_MODEL.md) for the full provenance, matching, conflict, privacy and release-gate rules. Do not interpret the presence of these models as operational price functionality.
+
 ## Deployment gate
 
 Before the client calls a hosted API, the project must complete source-license/attribution review, select an approved private-data hosting model, configure HTTPS, a server-side gateway for public clients, rate limits, monitoring, backups and a strict CORS allow-list. Keep `MEDFIND_API_KEY` in the hosting provider’s secret manager, never in frontend code. The source-derived SQLite database must remain outside the public GitHub repository.
