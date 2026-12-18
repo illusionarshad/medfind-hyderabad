@@ -10,7 +10,7 @@ A mobile-friendly medicine brand intelligence workspace for checking exact produ
 - The official NRCeS/C-DAC CDCI Flat Files package has been inspected. A reproducible SQLite importer is in `tools/import_cdci.py`.
 - A read-only FastAPI reference-search prototype is in `api/medfind_api.py`. It requires a privately imported SQLite database and is not deployed publicly.
 - Search API v0.2 labels the reason for each text match, prioritises exact brand/product matches, preserves duplicate source records, and escapes SQL LIKE wildcards.
-- The API test suite has passed 13 tests; server-side API-key authentication and additional tests are now being added.
+- The API test suite has passed 16 tests, including server-side API-key authentication and CORS configuration tests.
 - The official DISB v1.26 service was started locally and its substance, generic and medicine lookup endpoints were smoke-tested. It is not exposed publicly.
 - No source ZIP, extracted source database, DISB JAR or DISB indexes are stored in this public repository.
 
@@ -43,11 +43,11 @@ Start the API:
 MEDFIND_DB_PATH=./private-data/medfind_cdci.sqlite uvicorn api.medfind_api:app --host 127.0.0.1 --port 8000
 ```
 
-On Windows PowerShell, set the environment variable with `$env:MEDFIND_DB_PATH=...` before starting Uvicorn.
+On Windows PowerShell, set `$env:MEDFIND_DB_PATH=...` and a strong random `$env:MEDFIND_API_KEY=...` before starting Uvicorn. The key is required for search requests; never put it in public frontend code.
 
 API routes:
 - `GET /v1/health`
-- `POST /v1/search` with JSON body such as `{"query":"Safedox 200 mg","limit":10}`
+- `POST /v1/search` with JSON body such as `{"query":"Safedox 200 mg","limit":10}` and the `X-API-Key` header
 
 See [Search API contract](docs/SEARCH_API_CONTRACT.md) for request/response fields, match-basis meanings, error behavior and safe frontend display rules.
 
