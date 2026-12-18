@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Build a local SQLite reference database from the NRCeS CDCI flat-file ZIP.
+
+The source ZIP is not redistributed by this script. All source columns and IDs
+are preserved verbatim; this is an import/indexing utility, not a clinical validator.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import sqlite3
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+FILES = {
+    "substance": "SubstanceMaster.txt",
+    "generic": "GenericMaster.txt",
+    "brand": "BrandMaster.txt",
+    "product": "ProductMaster.txt",
+    "supplier": "SupplierMaster.txt",
+    "drug_form": "DrugFormMaster.txt",
+    "route": "RouteOfAdministrationMaster.txt",
+}
+
+SCHEMA = {
+    "substance": ["identifier", "substance_name", "cas_number", "unii", "substance_description", "molecular_weight", "toxicity", "smile", "inchi", "iupac_name", "molecular_formula", "last_updated_on"],
+    "generic": ["identifier", "generic_name", "substance_identifier", "route_of_administration", "dose_form", "therapeutic_role", "indication", "contra_indication", "interaction_with_drugs", "classification_of_drugs", "source_regulatory", "last_updated_on"],
+    "brand": ["identifier", "brand_name", "product_identifier", "supplier_identifier", "generic_identifier", "license_number", "license_status", "excipient", "last_updated_on"],
+    "product": ["identifier", "product_name"],
+    "supplier": ["identifier", "supplier_name", "country"],
+    "drug_form": ["identifier", "dose_form"],
+    "route": ["identifier", "route_of_administration"],
+}
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--zip", required=True, type=Path, help="Official CDCI flat-file ZIP")
+    parser.add_argument("--output", required=True, type=Path, help="Output SQLite database path")
+    args = parser.parse_args()
+    if not args.zip.is_file():
+        parser.error(f"ZIP not found: {args.zip}")
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    if args.output.exists():
+        args.output.unlink()
+
+    counts: dict[str, int] = {}
+    hashes: dict[str, str] = {}
+    con = sqlite3.connect(args.output)
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+        con.execute("PRAGMA foreign_keys=OFF")
+        with zipfile.ZipFile(args.zip) as archive:
+            names = archive.namelist()
+            for table, basename in FILES.items():
+                matches = [name for name in names if name.endswith("/" + basename)]
+                if len(matches) != 1:
+                    raise ValueError(f"Expected exactly one {basename}; found {len(matches)}")
+                raw = archive.read(matches[0])
+                hashes[basename] = sha256(raw)
+                rows = csv.reader(raw.decode("utf-8-sig").splitlines(), delimiter="\\t")
+                headers = next(rows, [])
+                # A few source files have a trailing tab; ignore unnamed trailing columns.
+                while headers and headers[-1] == "":
+                    headers.pop()
+                expected = SCHEMA[table]
+                if len(headers) != len(expected):
+                    raise ValueError(f"{basename}: expected {len(expected)} columns, got {len(headers)}: {headers}")
+
+                columns = ", ".join(f'"{column}" TEXT' for column in expected)
+                con.execute(f'CREATE TABLE "{table}" ({columns})')
+                placeholders = ",".join("?" for _ in expected)
+                insert_sql = f'INSERT INTO "{table}" VALUES ({placeholders})'
+                batch = []
+                count = 0
+                for row in rows:
+                    row = row[:len(headers)]
+                    row.extend([""] * (len(headers) - len(row)))
+                    batch.append([value or "" for value in row])
+                    if len(batch) >= 2000:
+                        con.executemany(insert_sql, batch)
+                        count += len(batch)
+                        batch.clear()
+                if batch:
+                    con.executemany(insert_sql, batch)
+                    count += len(batch)
+                counts[table] = count
+
+        indexes = [
+            ("idx_brand_name", "brand", "brand_name"),
+            ("idx_brand_generic", "brand", "generic_identifier"),
+            ("idx_brand_product", "brand", "product_identifier"),
+            ("idx_brand_supplier", "brand", "supplier_identifier"),
+            ("idx_generic_name", "generic", "generic_name"),
+            ("idx_product_name", "product", "product_name"),
+            ("idx_substance_name", "substance", "substance_name"),
+            ("idx_supplier_name", "supplier", "supplier_name"),
+        ]
+        for name, table, column in indexes:
+            con.execute(f'CREATE INDEX "{name}" ON "{table}"("{column}")')
+
+        con.execute("CREATE TABLE import_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        metadata = {
+            "source_package": args.zip.name,
+            "source_zip_sha256": sha256(args.zip.read_bytes()),
+            "imported_at_utc": datetime.now(timezone.utc).isoformat(),
+            "source_file_sha256": json.dumps(hashes, sort_keys=True),
+            "record_counts": json.dumps(counts, sort_keys=True),
+            "source_notice": "NRCeS/C-DAC CDCI Flat Files; consult included License.txt; SNOMED CT and brand/trade-name conditions apply.",
+        }
+        con.executemany("INSERT INTO import_metadata VALUES (?,?)", metadata.items())
+        con.commit()
+
+        checks = {
+            "brand_generic_missing": "SELECT COUNT(*) FROM brand b LEFT JOIN generic g ON b.generic_identifier=g.identifier WHERE g.identifier IS NULL",
+            "brand_product_missing": "SELECT COUNT(*) FROM brand b LEFT JOIN product p ON b.product_identifier=p.identifier WHERE p.identifier IS NULL",
+            "brand_supplier_missing": "SELECT COUNT(*) FROM brand b LEFT JOIN supplier s ON b.supplier_identifier=s.identifier WHERE s.identifier IS NULL",
+        }
+        diagnostics = {key: con.execute(query).fetchone()[0] for key, query in checks.items()}
+        print(json.dumps({
+            "output": str(args.output),
+            "counts": counts,
+            "relationship_diagnostics": diagnostics,
+            "zip_sha256": metadata["source_zip_sha256"],
+        }, indent=2))
+    finally:
+        con.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
