@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import sqlite3
 import zipfile
 from datetime import datetime, timezone
@@ -60,12 +61,18 @@ def main() -> int:
         parser.error(f"ZIP not found: {args.zip}")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    if args.output.exists():
-        args.output.unlink()
+    if args.zip.resolve() == args.output.resolve():
+        parser.error("Input ZIP and output database paths must be different")
+
+    # Build beside the destination and replace the previous database only after
+    # every table, index, metadata row, and relationship diagnostic succeeds.
+    temporary_output = args.output.with_name(f".{args.output.name}.building")
+    if temporary_output.exists():
+        temporary_output.unlink()
 
     counts: dict[str, int] = {}
     hashes: dict[str, str] = {}
-    con = sqlite3.connect(args.output)
+    con = sqlite3.connect(temporary_output)
     try:
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("PRAGMA synchronous=NORMAL")
@@ -148,6 +155,7 @@ def main() -> int:
         }, indent=2))
     finally:
         con.close()
+    os.replace(temporary_output, args.output)
     return 0
 
 
