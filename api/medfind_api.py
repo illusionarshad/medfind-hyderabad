@@ -145,9 +145,9 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             search_params = (_fts_query(query),)
         else:
             search_condition = (
-                "(b.brand_name LIKE ? ESCAPE '\\\\' "
-                "OR p.product_name LIKE ? ESCAPE '\\\\' "
-                "OR g.generic_name LIKE ? ESCAPE '\\\\')"
+                "(b.brand_name LIKE ? ESCAPE '\\' "
+                "OR p.product_name LIKE ? ESCAPE '\\' "
+                "OR g.generic_name LIKE ? ESCAPE '\\')"
             )
             search_params = (pattern, pattern, pattern)
 
@@ -177,9 +177,9 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
                 CASE
                     WHEN lower(b.brand_name) = lower(?) THEN 0
                     WHEN lower(p.product_name) = lower(?) THEN 1
-                    WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\\\' THEN 2
-                    WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\\\' THEN 3
-                    WHEN lower(g.generic_name) LIKE lower(?) ESCAPE '\\\\' THEN 4
+                    WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\' THEN 2
+                    WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\' THEN 3
+                    WHEN lower(g.generic_name) LIKE lower(?) ESCAPE '\\' THEN 4
                     ELSE 5
                 END,
                 b.brand_name COLLATE NOCASE,
