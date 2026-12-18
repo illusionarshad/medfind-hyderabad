@@ -1,0 +1,177 @@
+"""Read-only MedFind API over a privately imported CDCI SQLite database.
+
+This service intentionally exposes medicine identity/reference fields only. It
+does not provide clinical advice, price, stock, or distributor authorisation.
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
+SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
+app = FastAPI(
+    title="MedFind Hyderabad Reference API",
+    version="0.1.0",
+    description="Read-only medicine identity search. Not a price, stock, or prescribing service.",
+)
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=100, description="Brand, product, or generic name")
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+def _connect() -> sqlite3.Connection:
+    if not DB_PATH.is_file():
+        raise FileNotFoundError(f"Reference database not found at {DB_PATH}")
+    connection = sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def _like(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _lookup_names(connection: sqlite3.Connection, table: str, id_column: str, name_column: str, ids: list[str]) -> list[str]:
+    if not ids:
+        return []
+    placeholders = ",".join("?" for _ in ids)
+    rows = connection.execute(
+        f"SELECT {name_column} FROM {table} WHERE {id_column} IN ({placeholders})",
+        ids,
+    ).fetchall()
+    found = {row[0] for row in rows if row[0]}
+    # Preserve the order of identifiers supplied by the source generic record.
+    names = []
+    for identifier in ids:
+        row = connection.execute(
+            f"SELECT {name_column} FROM {table} WHERE {id_column} = ?",
+            (identifier,),
+        ).fetchone()
+        if row and row[0] and row[0] not in names:
+            names.append(row[0])
+    return names
+
+
+def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
+    query = query.strip()
+    if len(query) < 2:
+        raise ValueError("Enter at least two characters.")
+    if len(query) > 100:
+        raise ValueError("Search query is too long.")
+    if not 1 <= limit <= 50:
+        raise ValueError("Limit must be between 1 and 50.")
+
+    connection = _connect()
+    try:
+        pattern = _like(query)
+        rows = connection.execute(
+            """
+            SELECT
+                b.identifier AS brand_id,
+                b.brand_name,
+                b.product_identifier,
+                b.supplier_identifier,
+                b.generic_identifier,
+                b.license_number,
+                b.license_status,
+                b.last_updated_on AS brand_updated,
+                p.product_name,
+                s.supplier_name AS source_supplier_name,
+                g.generic_name,
+                g.substance_identifier,
+                g.route_of_administration,
+                g.dose_form,
+                g.last_updated_on AS generic_updated
+            FROM brand b
+            LEFT JOIN product p ON p.identifier = b.product_identifier
+            LEFT JOIN supplier s ON s.identifier = b.supplier_identifier
+            LEFT JOIN generic g ON g.identifier = b.generic_identifier
+            WHERE b.brand_name LIKE ? ESCAPE '\\'
+               OR p.product_name LIKE ? ESCAPE '\\'
+               OR g.generic_name LIKE ? ESCAPE '\\'
+            ORDER BY
+                CASE
+                    WHEN lower(b.brand_name) = lower(?) THEN 0
+                    WHEN lower(p.product_name) = lower(?) THEN 1
+                    WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\' THEN 2
+                    WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\' THEN 3
+                    ELSE 4
+                END,
+                b.brand_name COLLATE NOCASE
+            LIMIT ?
+            """,
+            (pattern, pattern, pattern, query, query, query + "%", query + "%", limit),
+        ).fetchall()
+
+        results: list[dict[str, Any]] = []
+        for row in rows:
+            substance_ids = [x for x in (row["substance_identifier"] or "").split("+") if x]
+            route_ids = [x for x in (row["route_of_administration"] or "").split("+") if x]
+            dose_form_ids = [x for x in (row["dose_form"] or "").split("+") if x]
+            results.append({
+                "source": SOURCE_RELEASE,
+                "brand_id": row["brand_id"],
+                "brand_name": row["brand_name"],
+                "product_id": row["product_identifier"],
+                "product_name": row["product_name"],
+                "generic_id": row["generic_identifier"],
+                "generic_name": row["generic_name"],
+                "composition_source_ids": substance_ids,
+                "composition_source_names": _lookup_names(connection, "substance", "identifier", "substance_name", substance_ids),
+                "route_source_ids": route_ids,
+                "route_names": _lookup_names(connection, "route", "identifier", "route_of_administration", route_ids),
+                "dose_form_source_ids": dose_form_ids,
+                "dose_forms": _lookup_names(connection, "drug_form", "identifier", "dose_form", dose_form_ids),
+                "source_supplier_id": row["supplier_identifier"],
+                "source_supplier_name": row["source_supplier_name"],
+                "license_number": row["license_number"] or None,
+                "license_status": row["license_status"] or "NOT_SUPPLIED",
+                "brand_source_updated": row["brand_updated"] or None,
+                "generic_source_updated": row["generic_updated"] or None,
+                "limitations": [
+                    "Reference identity only; verify the exact physical pack.",
+                    "License status is reproduced from the source and is not independently verified.",
+                    "Source supplier is not evidence of Hyderabad presence, stock, or authorised distributorship.",
+                    "No current MRP, retail price, or live availability is provided.",
+                ],
+            })
+        return results
+    finally:
+        connection.close()
+
+
+@app.get("/v1/health")
+def health() -> dict[str, str]:
+    try:
+        connection = _connect()
+        connection.execute("SELECT 1").fetchone()
+        connection.close()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Reference database unavailable") from exc
+    return {"status": "ok", "source": SOURCE_RELEASE, "mode": "read-only"}
+
+
+@app.post("/v1/search")
+def search(request: SearchRequest) -> dict[str, Any]:
+    try:
+        matches = search_reference(request.query, request.limit)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail="Reference database is not installed") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "query": request.query.strip(),
+        "count": len(matches),
+        "source": SOURCE_RELEASE,
+        "results": matches,
+        "disclaimer": "Reference search only. Not clinical advice, a price quote, stock confirmation, or distributor authorisation.",
+    }
