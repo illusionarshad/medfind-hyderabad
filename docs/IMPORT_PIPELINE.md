@@ -12,7 +12,7 @@ Requires Python 3.10+ and uses only the Python standard library:
 python tools/import_cdci.py --zip /path/to/CommonDrugCodesForIndia_FlatFilePackage.zip --output ./private-data/medfind_cdci.sqlite
 ```
 
-The output database is a local artifact. Do not commit the source ZIP or generated database to this public repository.
+The output database is a local artifact. The importer builds into a temporary sibling file and replaces the destination only after all tables, indexes, metadata and relationship diagnostics complete successfully; a malformed package therefore does not delete the previous database. The input ZIP and output database paths must be different. Do not commit the source ZIP or generated database to this public repository.
 
 ## Tables and relationships
 
