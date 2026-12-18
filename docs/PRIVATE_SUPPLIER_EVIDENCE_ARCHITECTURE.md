@@ -98,3 +98,14 @@ A separate private SQLite database can support a single-reviewer prototype; a ma
 - Unknown fields are rejected; no implicit `verified=True` field exists.
 - No patient/PHI fields are defined.
 - No data is publicly deployed or persisted by these models.
+
+
+## 9. SQLite schema prototype
+
+A development-only schema implementation now exists in `api/supplier_store.py`. It creates a new private SQLite database only when explicitly invoked by application code or tests; it does not create a database at import time, seed public supplier leads, or expose an endpoint.
+
+Schema version 1 contains supplier, evidence, ODLS check, manufacturer authorisation, product availability, regulatory event, audit event and migration tables. It enforces foreign keys, same-supplier evidence references, controlled status values, active-licence identity matching, and append-only evidence/audit/regulatory records. Evidence corrections use superseding records rather than rewriting history.
+
+The schema stores product authorisation scope as JSON text at this stage; application-level validation remains responsible for the structure. A future production migration may normalize product scope into a child table if product-level query requirements justify it. Availability quantity is stored as decimal text to avoid binary floating-point loss.
+
+Tests cover migration idempotency, foreign keys, cross-supplier reference rejection, duplicate evidence hashes, active ODLS identity matching, append-only records, controlled statuses, newer-schema rejection and the absence of seeded supplier contacts. These tests do not constitute a security audit or production readiness approval.
