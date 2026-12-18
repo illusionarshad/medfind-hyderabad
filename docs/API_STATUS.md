@@ -98,6 +98,10 @@ Example request body:
 
 Send it as JSON to `POST /v1/search` with the `X-API-Key` header.
 
+## Production gateway and abuse controls
+
+A deployment design is documented in [PRODUCTION_GATEWAY_PLAN.md](PRODUCTION_GATEWAY_PLAN.md). It specifies the required backend-for-frontend boundary, user authentication, shared/distributed rate limiting, trusted-proxy handling, query-log minimisation, monitoring, backup and deployment gates. These controls are **design requirements, not implemented protections** in the current prototype. No in-memory limiter is being presented as production-grade.
+
 ## Not yet deployed
 
 This API is not connected to the public GitHub Pages app and is not hosted on the internet. That is deliberate. Before public deployment, the project still needs:
