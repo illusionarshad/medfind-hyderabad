@@ -100,4 +100,26 @@ It is not yet suitable to be called directly from the public GitHub Pages app:
 - The data is reference content, not live price, stock, or verified local supplier information.
 - The service's own license and SNOMED CT conditions still apply.
 
-Next engineering step: build a private backend adapter that accepts a narrow search request, resolves exact source IDs, calls DISB, normalises only for display while preserving raw fields, and returns provenance/last-updated fields. Keep pack/price/local-supplier verification as separate evidence layers. Do not put the DISB JAR, indexes, or a public unauthenticated service into GitHub Pages.
+## CDCI-to-DISB adapter prototype
+
+A server-side enrichment route is now implemented:
+
+- `POST /v1/search/enriched`
+- Authenticated with the existing server-side `X-API-Key`
+- Accepts the same search query shape as CDCI search; result limit defaults to 5 and is capped at 10 to bound upstream requests.
+- Uses each CDCI brand identifier as a candidate DISB medicine identifier only when numeric.
+- Requires returned `medicineSctid` to exactly match the CDCI brand identifier before following the medicine's `generic.sctid`.
+- Compares the DISB generic identifier with the CDCI generic identifier and reports the result without reconciling or overwriting either source.
+- Preserves raw CDCI and DISB fields, and reports missing, unavailable, unconfigured and mismatched lookup states per result.
+
+This is an integration-code prototype, not yet a live end-to-end data validation: the GitHub Actions tests mock DISB responses, and the deployed public Pages site does not host or call this API. The local DISB service must be configured through the private server-side `MEDFIND_DISB_BASE_URL` setting before a real enrichment request can succeed. Do not configure that URL to a public unauthenticated service.
+
+Keep pack/price/local-supplier verification as separate evidence layers. Do not put the DISB JAR, indexes, or a public unauthenticated service into GitHub Pages.
+
+## Remaining engineering gates
+
+1. Run an end-to-end private test against the supplied DISB v1.26 service and the private CDCI SQLite import, including a sample with multiple ingredients and one missing or mismatched cross-reference.
+2. Inspect actual multi-component composition responses and ensure every original strength/unit string is retained.
+3. Add operational protections for a hosted gateway (rate limits, request caps, HTTPS, monitoring, backups, and strict origin controls).
+4. Complete source licence, attribution and SNOMED CT review before distributing source-derived records.
+5. Keep exact pack identity, MRP, retailer price, Hyderabad supplier, stock and authorisation evidence separate from CDCI/DISB reference identity.
