@@ -75,3 +75,6 @@ This repository contains the importer only; it does not contain the source archi
 For queries of three or more characters, the API uses the FTS5 trigram index to identify candidate brand IDs, then joins back to the source tables and retains the existing ranking and identity response. Queries shorter than three characters use the legacy escaped-LIKE path because a trigram index cannot reliably serve them. Existing databases without the FTS table also continue to use the legacy path; re-import the source package to build the new index.
 
 The FTS index is a derived local search structure, not an additional source of medicine facts. It does not normalize strength, pack size, or clinical equivalence. It increases local database storage and should be benchmarked on the intended hosting platform.
+
+
+The importer pads short source rows to the declared width. It rejects a row containing any non-empty values beyond the declared source header instead of silently truncating unexpected data. FTS5 trigram is optional at import time: if the SQLite build lacks FTS5 or the trigram tokenizer, import completes with `search_index_status=fts5_trigram_unavailable_legacy_search_only`; the API detects the missing table and uses escaped LIKE matching.
