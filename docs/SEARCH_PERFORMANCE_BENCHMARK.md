@@ -51,3 +51,8 @@ The SQLite file grew from approximately 35 MB without the trigram index to appro
 - These measurements are local and cache/runtime dependent. They do not establish a production SLA or predict latency on an unselected hosting provider.
 - FTS5 indexes names only. It does not supply structured strength, pack size, current MRP, live stock, or authorised-distributor evidence.
 - No source dataset or generated database was committed to the public repository.
+
+
+## Additional substring parity check
+
+A separate local check compared legacy escaped-LIKE candidate ID sets with FTS5 trigram candidate ID sets for the six representative benchmark queries plus 114 deterministic samples drawn from actual brand, product and generic source names. No candidate-set mismatches were observed in this 120-query sample. This is useful regression evidence, not a mathematical guarantee for every possible Unicode string or future source release; the API test suite continues to cover representative punctuation, apostrophes, duplicate names and the short-query fallback.
