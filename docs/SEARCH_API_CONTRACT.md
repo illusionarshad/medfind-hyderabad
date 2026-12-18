@@ -84,7 +84,7 @@ The service does not currently accept structured strength, dosage-form or pack-s
 |---|---|
 | `200` | Search completed; `count: 0` means no text matches in this reference source, not proof that a medicine does not exist |
 | `422` | Invalid query or limit |
-| `503` | Private reference database is unavailable or not installed |
+| `503` | Private reference database is unavailable/not installed, or server-side API authentication is not configured |
 
 The client must distinguish a valid zero-result response from a failed/unavailable request. It must never convert a timeout, network error or 503 into “medicine not found”.
 
