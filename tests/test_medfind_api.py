@@ -61,10 +61,10 @@ def test_exact_brand_is_ranked_first(reference_db):
     assert results[0]["match_basis"] == "exact_brand_name"
 
 
-def test_generic_search_is_labelled_as_generic_match(reference_db):
+def test_generic_search_is_labelled_as_contains_match(reference_db):
     results = medfind_api.search_reference("ingredient", 10)
     assert len(results) == 1
-    assert results[0]["match_basis"] == "generic_name_prefix"
+    assert results[0]["match_basis"] == "generic_name_contains"
 
 
 def test_duplicate_brand_names_remain_separate_records(reference_db):
