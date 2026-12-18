@@ -1,0 +1,9 @@
+# Private medicine reference data and local runtime artifacts
+private-data/
+*.sqlite
+*.sqlite3
+*.db
+__pycache__/
+.pytest_cache/
+.venv/
+.env
