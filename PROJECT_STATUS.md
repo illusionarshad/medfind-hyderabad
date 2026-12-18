@@ -1,9 +1,9 @@
 # MedFind Hyderabad — project status
 
 ## Current state
-The repository contains a mobile-friendly static research workspace. It accepts a medicine brand, strength, dosage form and pack size, then prepares focused links for composition, manufacturer, same-composition brand comparison, price and Hyderabad supplier research.
+The repository contains a mobile-friendly static research workspace. It accepts a medicine brand, strength, dosage form and pack size, then prepares focused links for composition, manufacturer, same-composition brand comparison, price and Hyderabad supplier research. It also includes a browser-local evidence notebook with structured capture and CSV export.
 
-This is **not yet an automated medicine lookup service**. It does not independently retrieve, parse, reconcile, or verify medicine records, current MRP, or Hyderabad stockist availability. The updated interface is committed and re-read from GitHub, but it is still not a live automated lookup engine.
+This is **not yet an automated medicine lookup service**. It does not independently retrieve, parse, reconcile, or verify medicine records, current MRP, or Hyderabad stockist availability. Evidence records are stored only in the current browser/device and are not synchronised to a server. The interface is deployed on GitHub Pages.
 
 ## Required product workflow
 For each search, the production app should return:
@@ -34,16 +34,14 @@ Official references:
 The NPPA Pharma Sahi Daam portal is the primary government price-checking reference. Its public interface requires selecting a suggested brand/formulation and applying relevant strength/dosage/pack filters; do not treat a generic web search as an NPPA result.
 
 ## Deployment status
-A GitHub Pages workflow is present at `.github/workflows/pages.yml`. A live Pages URL has **not** yet been verified. The GitHub connection currently available to this project can create and update repository files but does not expose the Pages site configuration operation.
+GitHub Pages is enabled with GitHub Actions. The public site is https://illusionarshad.github.io/medfind-hyderabad/. The deployment workflow succeeded for commit `3362fe0d975579c0b02ed1effec56eb7242e44bb` (run `50387422589`). The GitHub connection can create and update repository files; it does not expose the Pages site configuration operation.
 
 ## Latest implementation update\nThe search form now separates strength, dosage form and pack size; adds a same-composition brand research link; and includes explicit evidence/safety rules in the interface. Commit: `4b90f5fdbaea8e4dea5fcd2c7186cb97bb69444c`.\n\n## Next milestones
-1. Confirm GitHub Pages hosting and a working HTTPS URL.
-2. Replace search-link-only behaviour with source-backed retrieval and evidence capture.
-3. Add structured result cards, confidence labels, and verification timestamps.
-4. Test against a small set of known brands and compare every field with primary packaging/manufacturer evidence.
-5. Share with the Hyderabad store only after deployment and accuracy checks.
+1. Verify the deployed evidence notebook on a phone and confirm save, reload, delete and CSV export behaviour.
+2. Obtain the Drug Registry-specific API contract and approved sandbox access before writing an API adapter.
+3. Investigate an approved NPPA data interface or permitted export; do not scrape private endpoints.
+4. Add structured result cards, field-level confidence and provenance once trusted retrieval is available.
+5. Test against known products and primary packaging/manufacturer evidence before store use.
 
-## Deployment check — 19 December 2026
-The latest Pages workflow run (`50379562800`) completed with failure at the `Configure Pages` step. Checkout succeeded; upload and deploy were skipped. The workflow permissions include `pages: write` and `id-token: write`. This is consistent with the Pages site not yet being enabled/configured for this repository. The repository owner must select **Settings → Pages → Build and deployment → Source: GitHub Actions** once. Official GitHub instructions: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
-
-The Pages site has not been verified live. After the owner-side setting is saved, the next push/run can be checked for a successful deployment and its HTTPS URL.
+## Deployment history
+The initial Pages runs failed because the site had not yet been enabled. The owner later selected GitHub Actions as the publishing source. Run `50379698974` then completed successfully, and the new evidence notebook deployment `50387422589` also completed successfully. Current deployment is confirmed by GitHub Actions; the owner also confirmed the public site loads.
