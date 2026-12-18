@@ -17,7 +17,7 @@ DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
 SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
 app = FastAPI(
     title="MedFind Hyderabad Reference API",
-    version="0.1.0",
+    version="0.2.0",
     description="Read-only medicine identity search. Not a price, stock, or prescribing service.",
 )
 
@@ -35,9 +35,37 @@ def _connect() -> sqlite3.Connection:
     return connection
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _like(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+    return f"%{_escape_like(value)}%"
+
+
+def _prefix(value: str) -> str:
+    return f"{_escape_like(value)}%"
+
+
+def _match_basis(row: sqlite3.Row, query: str) -> str:
+    """Explain the text match; this is not a clinical or substitution equivalence."""
+    needle = query.casefold()
+    brand = (row["brand_name"] or "").casefold()
+    product = (row["product_name"] or "").casefold()
+    generic = (row["generic_name"] or "").casefold()
+    if brand == needle:
+        return "exact_brand_name"
+    if product == needle:
+        return "exact_product_name"
+    if brand.startswith(needle):
+        return "brand_name_prefix"
+    if product.startswith(needle):
+        return "product_name_prefix"
+    if generic.startswith(needle):
+        return "generic_name_prefix"
+    if needle in generic:
+        return "generic_name_contains"
+    return "brand_or_product_name_contains"
 
 
 def _lookup_names(connection: sqlite3.Connection, table: str, id_column: str, name_column: str, ids: list[str]) -> list[str]:
@@ -67,6 +95,7 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
     connection = _connect()
     try:
         pattern = _like(query)
+        prefix = _prefix(query)
         rows = connection.execute(
             """
             SELECT
@@ -98,12 +127,14 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
                     WHEN lower(p.product_name) = lower(?) THEN 1
                     WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\' THEN 2
                     WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\' THEN 3
-                    ELSE 4
+                    WHEN lower(g.generic_name) LIKE lower(?) ESCAPE '\\' THEN 4
+                    ELSE 5
                 END,
-                b.brand_name COLLATE NOCASE
+                b.brand_name COLLATE NOCASE,
+                b.identifier
             LIMIT ?
             """,
-            (pattern, pattern, pattern, query, query, query + "%", query + "%", limit),
+            (pattern, pattern, pattern, query, query, prefix, prefix, prefix, limit),
         ).fetchall()
 
         results: list[dict[str, Any]] = []
@@ -113,6 +144,7 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             dose_form_ids = [x for x in (row["dose_form"] or "").split("+") if x]
             results.append({
                 "source": SOURCE_RELEASE,
+                "match_basis": _match_basis(row, query),
                 "brand_id": row["brand_id"],
                 "brand_name": row["brand_name"],
                 "product_id": row["product_identifier"],
@@ -132,7 +164,8 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
                 "brand_source_updated": row["brand_updated"] or None,
                 "generic_source_updated": row["generic_updated"] or None,
                 "limitations": [
-                    "Reference identity only; verify the exact physical pack.",
+                    "Text match basis is not proof that two products are clinically equivalent.",
+                    "Reference identity only; verify the exact physical pack, strength, dosage form, and pack size.",
                     "License status is reproduced from the source and is not independently verified.",
                     "Source supplier is not evidence of Hyderabad presence, stock, or authorised distributorship.",
                     "No current MRP, retail price, or live availability is provided.",
@@ -147,8 +180,10 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
 def health() -> dict[str, str]:
     try:
         connection = _connect()
-        connection.execute("SELECT 1").fetchone()
-        connection.close()
+        try:
+            connection.execute("SELECT 1").fetchone()
+        finally:
+            connection.close()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Reference database unavailable") from exc
     return {"status": "ok", "source": SOURCE_RELEASE, "mode": "read-only"}
