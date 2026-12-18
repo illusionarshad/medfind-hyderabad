@@ -1,9 +1,9 @@
 # MedFind Hyderabad — project status
 
 ## Current state
-The repository contains a mobile-friendly static prototype. It accepts a medicine brand and optional strength/pack details, then prepares focused links to primary and web research sources.
+The repository contains a mobile-friendly static research workspace. It accepts a medicine brand, strength, dosage form and pack size, then prepares focused links for composition, manufacturer, same-composition brand comparison, price and Hyderabad supplier research.
 
-This is **not yet an automated medicine lookup service**. It does not independently retrieve, parse, reconcile, or verify medicine records, current MRP, or Hyderabad stockist availability.
+This is **not yet an automated medicine lookup service**. It does not independently retrieve, parse, reconcile, or verify medicine records, current MRP, or Hyderabad stockist availability. The updated interface is committed and re-read from GitHub, but it is still not a live automated lookup engine.
 
 ## Required product workflow
 For each search, the production app should return:
@@ -36,7 +36,7 @@ The NPPA Pharma Sahi Daam portal is the primary government price-checking refere
 ## Deployment status
 A GitHub Pages workflow is present at `.github/workflows/pages.yml`. A live Pages URL has **not** yet been verified. The GitHub connection currently available to this project can create and update repository files but does not expose the Pages site configuration operation.
 
-## Next milestones
+## Latest implementation update\nThe search form now separates strength, dosage form and pack size; adds a same-composition brand research link; and includes explicit evidence/safety rules in the interface. Commit: `4b90f5fdbaea8e4dea5fcd2c7186cb97bb69444c`.\n\n## Next milestones
 1. Confirm GitHub Pages hosting and a working HTTPS URL.
 2. Replace search-link-only behaviour with source-backed retrieval and evidence capture.
 3. Add structured result cards, confidence labels, and verification timestamps.
