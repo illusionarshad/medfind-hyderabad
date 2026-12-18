@@ -48,6 +48,9 @@ Each result contains:
 |---|---|
 | `source` | Dataset/release label configured by the service |
 | `match_basis` | Text match category described below |
+| `source_identity_status`, `identity_gaps` | Explicit source limitations for exact product/pack identification |
+| `strength` | Null with status `not_separately_structured_in_source`; strength is not parsed from generic wording |
+| `pack_size` | Null with status `not_supplied_in_source`; pack size must be checked separately |
 | `brand_id`, `brand_name` | CDCI brand identifier and source name |
 | `product_id`, `product_name` | Linked CDCI product identifier and source name |
 | `generic_id`, `generic_name` | Linked generic identifier and source wording |
@@ -76,7 +79,7 @@ Match basis explains why text was returned. It does **not** establish equivalenc
 
 The service ranks exact brand and exact product text matches first, then brand/product prefixes, then generic prefixes, then broader text matches. Ties are ordered by brand name and source identifier. Duplicate brand names remain separate records.
 
-The service does not currently accept structured strength, dosage-form or pack-size filters. The generic name is returned as source wording and must not be parsed into authoritative strength/form fields by guessing.
+The service does not currently accept structured strength, dosage-form or pack-size filters. Strength is not exposed as a separate structured source field and pack size is not supplied in this reference source. The API returns explicit identity gaps; the generic name is returned as source wording and must not be parsed into authoritative strength/form fields by guessing. Every result is marked `partial_source_identity` until pack-level evidence is available.
 
 ## Error behavior
 
