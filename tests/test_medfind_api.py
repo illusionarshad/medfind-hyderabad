@@ -30,6 +30,13 @@ def reference_db(tmp_path, monkeypatch):
         INSERT INTO substance VALUES ('sub2','Ingredient B');
         INSERT INTO route VALUES ('r1','Oral route');
         INSERT INTO drug_form VALUES ('f1','Tablet');
+        CREATE VIRTUAL TABLE brand_search USING fts5(
+            brand_id UNINDEXED, brand_name, product_name, generic_name, tokenize='trigram'
+        );
+        INSERT INTO brand_search VALUES (
+            'b1', 'Example 500 mg tablet', 'Example 500 mg tablet',
+            'Example ingredient 500 mg tablet'
+        );
     """)
     con.commit()
     con.close()
@@ -161,3 +168,25 @@ def test_search_endpoint_accepts_configured_server_side_api_key(reference_db):
         "/v1/search", json={"query": "Example"}, headers={"X-API-Key": "test-only-key"}
     )
     assert response.status_code == 200
+
+
+
+def test_trigram_search_handles_literal_quotes_and_matches_same_record(reference_db):
+    con = sqlite3.connect(reference_db)
+    con.execute("INSERT INTO brand VALUES ('b2','O'Brien 250 mg','p2','s1','g1','', 'UNKNOWN','20261214')")
+    con.execute("INSERT INTO product VALUES ('p2',\"O'Brien 250 mg tablet\")")
+    con.execute(
+        "INSERT INTO brand_search VALUES ('b2', ?, ?, ?)",
+        ("O'Brien 250 mg", "O'Brien 250 mg tablet", "Example ingredient 500 mg tablet"),
+    )
+    con.commit()
+    con.close()
+
+    results = medfind_api.search_reference("O'Brien", 10)
+    assert [item["brand_id"] for item in results] == ["b2"]
+
+
+def test_two_character_query_uses_legacy_search_path(reference_db):
+    results = medfind_api.search_reference("Ex", 10)
+    assert len(results) == 1
+    assert results[0]["brand_id"] == "b1"
