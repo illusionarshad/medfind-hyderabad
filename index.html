@@ -161,7 +161,11 @@ function renderRecords(){
 $('save-evidence').addEventListener('click',()=>{
  const record={};evFields.forEach(k=>{const el=$('ev-'+k);record[k]=el?el.value.trim():''});
  if(!record.brand||!record.source){alert('Enter the exact product identity and at least one source URL before saving.');return}
- if(record.status==='manufacturer_confirmed_authorised'&&!/manufacturer|company|official/i.test(record.notes+' '+record.source)){if(!confirm('You selected manufacturer-confirmed authorised. Have you retained direct manufacturer confirmation evidence in the notes or source?'))return}
+ const sourceLines=record.source.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ try{sourceLines.forEach(x=>{const u=new URL(x);if(!['https:','http:'].includes(u.protocol))throw new Error('Only HTTP or HTTPS source links are accepted.')})}catch(error){alert('Check the source URLs. Enter one valid http:// or https:// link per line.');return}
+ if(record.price&&(!Number.isFinite(Number(record.price))||Number(record.price)<0)){alert('Enter a valid non-negative price.');return}
+ if(record.price&&!record.priceType){alert('Choose the price evidence type before saving a price.');return}
+ if(record.status==='manufacturer_confirmed_authorised'){if(!record.notes.trim()||!confirm('Confirm that you have direct written confirmation from the manufacturer and have described the evidence in Verification notes. A supplier listing alone is not enough.'))return}
  record.savedAt=new Date().toISOString();
  const all=readRecords();all.push(record);writeRecords(all);
  $('ev-brand').value='';$('ev-composition').value='';$('ev-form').value='';$('ev-pack').value='';$('ev-maker').value='';$('ev-price').value='';$('ev-priceType').value='';$('ev-checked').value='';$('ev-supplier').value='';$('ev-contact').value='';$('ev-status').value='not_identified';$('ev-source').value='';$('ev-notes').value='';
@@ -175,7 +179,8 @@ $('export-evidence').addEventListener('click',()=>{
  a.href=url;a.download='medfind-hyderabad-evidence.csv';a.click();URL.revokeObjectURL(url);
 });
 $('clear-evidence').addEventListener('click',()=>{if(confirm('Delete every MedFind evidence record stored in this browser?')){localStorage.removeItem(STORAGE_KEY);renderRecords()}});
-$('ev-checked').value=new Date().toISOString().slice(0,10);
+const todayLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+$('ev-checked').value=todayLocal();
 renderRecords();
 
 </script>
