@@ -82,17 +82,30 @@ def create_indexes(connection: sqlite3.Connection) -> None:
         connection.execute(f'CREATE INDEX "{name}" ON "{table}"("{column}")')
 
 
-def create_search_index(connection: sqlite3.Connection) -> None:
-    """Build a trigram FTS index for fast substring search over brand/product/generic names.
+def normalize_source_row(row: list[str], expected_length: int, filename: str, line_number: int) -> list[str]:
+    """Pad short source rows, but never silently discard non-empty extra columns."""
+    if len(row) > expected_length and any(value.strip() for value in row[expected_length:]):
+        raise ValueError(
+            f"{filename}: unexpected non-empty extra column at line {line_number}"
+        )
+    values = row[:expected_length]
+    values.extend([""] * (expected_length - len(values)))
+    return [value or "" for value in values]
 
-    The index stores only source identifiers and searchable names. It does not
-    normalize medicine identity or infer strength/pack size.
-    """
-    connection.execute(
-        "CREATE VIRTUAL TABLE brand_search USING fts5("
-        "brand_id UNINDEXED, brand_name, product_name, generic_name, "
-        "tokenize='trigram')"
-    )
+
+def create_search_index(connection: sqlite3.Connection) -> bool:
+    """Build a trigram FTS index; return False only when SQLite lacks FTS5/trigram."""
+    try:
+        connection.execute(
+            "CREATE VIRTUAL TABLE brand_search USING fts5("
+            "brand_id UNINDEXED, brand_name, product_name, generic_name, "
+            "tokenize='trigram')"
+        )
+    except sqlite3.OperationalError as exc:
+        message = str(exc).lower()
+        if "no such module: fts5" in message or "no such tokenizer: trigram" in message:
+            return False
+        raise
     connection.execute(
         """
         INSERT INTO brand_search(brand_id, brand_name, product_name, generic_name)
@@ -103,6 +116,7 @@ def create_search_index(connection: sqlite3.Connection) -> None:
         LEFT JOIN generic g ON g.identifier = b.generic_identifier
         """
     )
+    return True
 
 
 def main() -> int:
@@ -156,10 +170,8 @@ def main() -> int:
                 insert_sql = f'INSERT INTO "{table}" VALUES ({placeholders})'
                 batch = []
                 count = 0
-                for row in rows:
-                    row = row[:len(headers)]
-                    row.extend([""] * (len(headers) - len(row)))
-                    batch.append([value or "" for value in row])
+                for line_number, row in enumerate(rows, start=2):
+                    batch.append(normalize_source_row(row, len(headers), basename, line_number))
                     if len(batch) >= 2000:
                         con.executemany(insert_sql, batch)
                         count += len(batch)
@@ -170,7 +182,7 @@ def main() -> int:
                 counts[table] = count
 
         create_indexes(con)
-        create_search_index(con)
+        search_index_created = create_search_index(con)
 
         con.execute("CREATE TABLE import_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         metadata = {
@@ -179,6 +191,7 @@ def main() -> int:
             "imported_at_utc": datetime.now(timezone.utc).isoformat(),
             "source_file_sha256": json.dumps(hashes, sort_keys=True),
             "record_counts": json.dumps(counts, sort_keys=True),
+            "search_index_status": "fts5_trigram_ready" if search_index_created else "fts5_trigram_unavailable_legacy_search_only",
             "source_notice": "NRCeS/C-DAC CDCI Flat Files; consult included License.txt; SNOMED CT and brand/trade-name conditions apply.",
         }
         con.executemany("INSERT INTO import_metadata VALUES (?,?)", metadata.items())
