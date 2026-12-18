@@ -116,3 +116,10 @@ This API is not connected to the public GitHub Pages app and is not hosted on th
 - a production security review.
 
 The public Pages app therefore remains a research/evidence workspace until those gates are met. No public API endpoint or live database search should be advertised yet.
+
+
+## Trigram search performance experiment
+
+A local benchmark was run against the supplied full CDCI release (94,587 brands, 72,784 products, 10,429 generics). On this runtime, the existing escaped-LIKE search had median query times of approximately 342–372 ms for representative terms. The FTS5 trigram candidate lookup plus the same source joins/ranking measured approximately 0.6–7.0 ms for those terms. Sample candidate-ID comparisons for Safedox, Safedox 200 mg, Dolo, paracetamol, imatinib mesylate, and a no-match query produced the same sets as the legacy substring search.
+
+This is a local engineering benchmark, not a production SLA. Timing depends on CPU, cache, storage, SQLite build and database size. The FTS index increased the working database from approximately 35 MB to 84.5 MB in the local build. See [SEARCH_PERFORMANCE_BENCHMARK.md](SEARCH_PERFORMANCE_BENCHMARK.md) for details. The API still uses the legacy path for queries shorter than three characters and for older databases without the FTS table.
