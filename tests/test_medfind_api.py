@@ -197,3 +197,62 @@ def test_two_character_query_uses_legacy_search_path(reference_db):
     results = medfind_api.search_reference("Ex", 10)
     assert len(results) == 1
     assert results[0]["brand_id"] == "b1"
+
+
+
+def test_disb_medicine_endpoint_returns_source_payload(reference_db, monkeypatch):
+    monkeypatch.setattr(
+        medfind_api.disb_client,
+        "fetch_disb_resource",
+        lambda resource, sctid: [{"medicineName": "Example 500 mg tablet", "licenseStatus": "UNKNOWN"}],
+    )
+    response = TestClient(medfind_api.app).get(
+        "/v1/disb/medicine/123", headers={"X-API-Key": "test-only-key"}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "NRCeS DISB v1.26"
+    assert body["results"][0]["licenseStatus"] == "UNKNOWN"
+    assert any("No pack-size" in item for item in body["limitations"])
+
+
+def test_disb_endpoint_requires_api_key(reference_db):
+    response = TestClient(medfind_api.app).get("/v1/disb/generic/123")
+    assert response.status_code == 401
+
+
+def test_disb_endpoint_fails_closed_without_server_key(reference_db, monkeypatch):
+    monkeypatch.setattr(medfind_api, "API_KEY", "")
+    response = TestClient(medfind_api.app).get(
+        "/v1/disb/generic/123", headers={"X-API-Key": "anything"}
+    )
+    assert response.status_code == 503
+
+
+def test_disb_endpoint_reports_unconfigured_service(reference_db, monkeypatch):
+    def not_configured(*args, **kwargs):
+        raise medfind_api.disb_client.DisbNotConfiguredError("not configured")
+
+    monkeypatch.setattr(medfind_api.disb_client, "fetch_disb_resource", not_configured)
+    response = TestClient(medfind_api.app).get(
+        "/v1/disb/generic/123", headers={"X-API-Key": "test-only-key"}
+    )
+    assert response.status_code == 503
+
+
+def test_disb_endpoint_rejects_invalid_identifier(reference_db):
+    response = TestClient(medfind_api.app).get(
+        "/v1/disb/medicine/not-a-number", headers={"X-API-Key": "test-only-key"}
+    )
+    assert response.status_code == 422
+
+
+def test_disb_endpoint_maps_upstream_failure(reference_db, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise medfind_api.disb_client.DisbUpstreamError("offline")
+
+    monkeypatch.setattr(medfind_api.disb_client, "fetch_disb_resource", unavailable)
+    response = TestClient(medfind_api.app).get(
+        "/v1/disb/substance/123", headers={"X-API-Key": "test-only-key"}
+    )
+    assert response.status_code == 502
