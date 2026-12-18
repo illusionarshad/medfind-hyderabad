@@ -2,7 +2,9 @@ import sqlite3
 
 import pytest
 
-from fastapi.testclient import TestClient\n\nfrom api import medfind_api
+from fastapi.testclient import TestClient
+
+from api import medfind_api
 
 
 @pytest.fixture
