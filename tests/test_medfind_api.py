@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from api import medfind_api
+from fastapi.testclient import TestClient\n\nfrom api import medfind_api
 
 
 @pytest.fixture
@@ -89,3 +89,34 @@ def test_short_search_is_rejected():
 def test_limit_is_bounded():
     with pytest.raises(ValueError):
         medfind_api.search_reference("Example", 100)
+
+
+
+def test_search_http_endpoint_returns_contract_envelope(reference_db):
+    client = TestClient(medfind_api.app)
+    response = client.post("/v1/search", json={"query": "Example", "limit": 5})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["results"][0]["match_basis"] == "brand_name_prefix"
+    assert "disclaimer" in body
+
+
+def test_search_http_endpoint_distinguishes_zero_matches(reference_db):
+    client = TestClient(medfind_api.app)
+    response = client.post("/v1/search", json={"query": "NoSuchMedicine", "limit": 5})
+    assert response.status_code == 200
+    assert response.json()["count"] == 0
+
+
+def test_health_endpoint_reports_missing_database_as_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(medfind_api, "DB_PATH", tmp_path / "missing.sqlite")
+    client = TestClient(medfind_api.app)
+    response = client.get("/v1/health")
+    assert response.status_code == 503
+
+
+def test_search_http_endpoint_validates_request():
+    client = TestClient(medfind_api.app)
+    response = client.post("/v1/search", json={"query": "x", "limit": 5})
+    assert response.status_code == 422
