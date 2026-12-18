@@ -137,8 +137,21 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
         ).fetchone() is not None
         use_fts = has_fts and len(query) >= 3
 
-        rows = connection.execute(
-            """
+        if use_fts:
+            search_condition = (
+                "b.identifier IN (SELECT brand_id FROM brand_search "
+                "WHERE brand_search MATCH ?)"
+            )
+            search_params = (_fts_query(query),)
+        else:
+            search_condition = (
+                "(b.brand_name LIKE ? ESCAPE '\\\\' "
+                "OR p.product_name LIKE ? ESCAPE '\\\\' "
+                "OR g.generic_name LIKE ? ESCAPE '\\\\')"
+            )
+            search_params = (pattern, pattern, pattern)
+
+        sql = f"""
             SELECT
                 b.identifier AS brand_id,
                 b.brand_name,
@@ -159,37 +172,23 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             LEFT JOIN product p ON p.identifier = b.product_identifier
             LEFT JOIN supplier s ON s.identifier = b.supplier_identifier
             LEFT JOIN generic g ON g.identifier = b.generic_identifier
-            WHERE (
-                (? = 1 AND b.identifier IN (
-                    SELECT brand_id FROM brand_search WHERE brand_search MATCH ?
-                ))
-                OR
-                (? = 0 AND (
-                    b.brand_name LIKE ? ESCAPE '\\'
-                    OR p.product_name LIKE ? ESCAPE '\\'
-                    OR g.generic_name LIKE ? ESCAPE '\\'
-                ))
-            )
+            WHERE {search_condition}
             ORDER BY
                 CASE
                     WHEN lower(b.brand_name) = lower(?) THEN 0
                     WHEN lower(p.product_name) = lower(?) THEN 1
-                    WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\' THEN 2
-                    WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\' THEN 3
-                    WHEN lower(g.generic_name) LIKE lower(?) ESCAPE '\\' THEN 4
+                    WHEN lower(b.brand_name) LIKE lower(?) ESCAPE '\\\\' THEN 2
+                    WHEN lower(p.product_name) LIKE lower(?) ESCAPE '\\\\' THEN 3
+                    WHEN lower(g.generic_name) LIKE lower(?) ESCAPE '\\\\' THEN 4
                     ELSE 5
                 END,
                 b.brand_name COLLATE NOCASE,
                 b.identifier
             LIMIT ?
-            """,
-            (
-                1 if use_fts else 0,
-                _fts_query(query) if use_fts else "",
-                0 if use_fts else 1,
-                pattern, pattern, pattern,
-                query, query, prefix, prefix, prefix, limit,
-            ),
+        """
+        rows = connection.execute(
+            sql,
+            (*search_params, query, query, prefix, prefix, prefix, limit),
         ).fetchall()
 
         results: list[dict[str, Any]] = []
