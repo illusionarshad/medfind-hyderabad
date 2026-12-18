@@ -1,9 +1,21 @@
 # MedFind Hyderabad — integration plan
 
+## Latest research update — 19 December 2026
+
+The Ministry of Health and Family Welfare's 14 December 2026 year-end review reports that ABDM Sandbox 2.0 has been launched. It describes an AI-assisted developer portal intended to help integrators understand ABDM APIs, implement workflows, validate requests, troubleshoot errors and conduct functional testing.
+
+This is a useful new route for obtaining official integration guidance. However, the public announcement does not publish the Drug Registry-specific endpoint list, request/response schemas, authentication method, rate limits, usage terms or approval requirements. The Drug Registry sandbox remains a JavaScript application in the accessible research browser; its underlying API contract has not been independently verified.
+
+Next research step: use the official ABDM Sandbox 2.0 developer portal to locate the Drug Registry integration category and its actual API reference, then confirm whether an independent medicine-information app is eligible to integrate. Do not start implementation until the Drug Registry-specific contract and access conditions are confirmed.
+
+Official update: https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2349453
+
 ## Findings from source review
 
 ### ABDM Drug Registry
 The Ministry of Health and Family Welfare / PIB release dated 29 June 2026 says the registry includes branded medicines, generic drugs and substances; supports search by generic name, brand, substance and manufacturer; and provides open APIs. The same release links to the production portal and a Drug Registry-specific sandbox.
+
+C-DAC's official page confirms that the ABDM Drug Registry application and APIs are powered by Common Drug Codes for India (CDCI) and the Drug Information Authoring Tool (DIAT), developed by C-DAC Pune.
 
 Important distinction: the Drug Registry is not the same API surface as ABDM's ABHA/HIE-CM health-record exchange APIs. Do not implement against generic ABHA gateway documentation and call it Drug Registry integration.
 
@@ -50,8 +62,10 @@ Supplier discovery is a separate research layer:
 10. No patient identifiers or prescription data are collected in the MVP.
 
 ## Official references
+- PIB / Ministry of Health and Family Welfare, ABDM initiatives and Sandbox 2.0 update (14 December 2026): https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2349453
 - PIB / Ministry of Health and Family Welfare, Drug Registry launch (29 June 2026): https://www.pib.gov.in/PressReleasePage.aspx?PRID=2278991
+- C-DAC, Strengthening Digital Health (Drug Registry / CDCI / DIAT): https://cdac.in/index.aspx?id=print_page&print=lu_SDH
 - ABDM Drug Registry: https://drugregistry.abdm.gov.in/
 - ABDM Drug Registry sandbox: https://drugregistrysbx.abdm.gov.in/dr/v3
-- NPPA Pharma Sahi Daam: https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine
 - ABDM general developer sandbox documentation (not a substitute for the Drug Registry API contract): https://abdm-docs.dev.eka.care/docs/hiecm/v3/getting-started/sandbox
+- NPPA Pharma Sahi Daam: https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine
