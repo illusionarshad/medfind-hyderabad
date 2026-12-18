@@ -1,3 +1,5 @@
+import importlib.util
+import sqlite3
 import subprocess
 import sys
 import zipfile
@@ -59,3 +61,37 @@ def test_importer_rejects_same_input_and_output_path_without_deleting_zip(tmp_pa
     assert result.returncode != 0
     assert "paths must be different" in result.stderr
     assert source_zip.read_bytes() == original_bytes
+
+
+
+def test_importer_creates_unique_identifier_indexes_for_every_master():
+    spec = importlib.util.spec_from_file_location("import_cdci", IMPORTER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    connection = sqlite3.connect(":memory:")
+    tables = ("substance", "generic", "brand", "product", "supplier", "drug_form", "route")
+    for table in tables:
+        connection.execute(f'CREATE TABLE "{table}" (identifier TEXT, name TEXT)')
+        connection.execute(f'INSERT INTO "{table}" VALUES (?, ?)', ("id-1", "first"))
+
+    module.create_indexes(connection)
+
+    index_names = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index'"
+        ).fetchall()
+    }
+    assert all(f"ux_{table}_identifier" in index_names for table in tables)
+    assert "idx_brand_name" in index_names
+    assert "idx_generic_name" in index_names
+
+    for table in tables:
+        try:
+            connection.execute(f'INSERT INTO "{table}" VALUES (?, ?)', ("id-1", "duplicate"))
+        except sqlite3.IntegrityError:
+            pass
+        else:
+            raise AssertionError(f"Duplicate identifier was accepted in {table}")
+    connection.close()
