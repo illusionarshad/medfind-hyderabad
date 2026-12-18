@@ -6,6 +6,12 @@
 
 This document defines the current read-only medicine-reference search response for the future mobile client. It does not authorize public deployment or redistribution of the source dataset.
 
+## Authentication
+
+`POST /v1/search` requires the `X-API-Key` request header. The service reads the expected value from the server-side `MEDFIND_API_KEY` environment variable and compares it using a constant-time comparison. If the server key is unset, search fails closed with HTTP 503; if the header is missing or incorrect, the response is HTTP 401. Never embed this key in GitHub Pages JavaScript, a mobile app bundle, or any other public client. A future public frontend must call a trusted server-side gateway that keeps the key private and applies user/session controls.
+
+`GET /v1/health` remains a non-sensitive database-readiness check and does not require the key.
+
 ## Endpoint
 
 `POST /v1/search`
@@ -97,6 +103,6 @@ The client must distinguish a valid zero-result response from a failed/unavailab
 
 ## Deployment gate
 
-Before the client calls a hosted API, the project must complete source-license/attribution review, select an approved private-data hosting model, configure HTTPS, authentication or abuse controls, rate limits, monitoring, backups and a strict CORS allow-list. The source-derived SQLite database must remain outside the public GitHub repository.
+Before the client calls a hosted API, the project must complete source-license/attribution review, select an approved private-data hosting model, configure HTTPS, a server-side gateway for public clients, rate limits, monitoring, backups and a strict CORS allow-list. Keep `MEDFIND_API_KEY` in the hosting provider’s secret manager, never in frontend code. The source-derived SQLite database must remain outside the public GitHub repository.
 
 Until those gates are complete, the public GitHub Pages app remains a research/evidence notebook and must not imply that live CDCI search is available.
