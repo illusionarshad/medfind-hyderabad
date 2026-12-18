@@ -43,8 +43,10 @@ The API search logic was exercised against that imported database with sample se
 
 ## Automated tests
 
-The 11-test API suite passed in GitHub Actions on commit `84b254dcdd89d4df6e656542653e330da7b7345e`. Two additional CORS configuration tests have since been added and are awaiting their GitHub Actions result:
-- **11 passed in the last completed run; 2 new tests pending**
+The expanded API test suite passed in GitHub Actions on commit `f6591cba19a889fbf95a8b0af3ceaee0dea43473`:
+- **13 passed**
+- Coverage includes linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling, input bounds, HTTP response contract, zero-result response, missing-database health response, invalid HTTP request handling, default-disabled CORS and explicit-origin parsing/rejection of wildcards.
+- One dependency deprecation warning was reported by Starlette about using `httpx` with its test client. It did not fail the suite and should be reviewed during dependency maintenance.
 - Coverage includes linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling, input bounds, HTTP response contract, zero-result response, missing-database health response and invalid HTTP request handling.
 - One dependency deprecation warning was reported by Starlette about using `httpx` with its test client. It did not fail the suite and should be reviewed during dependency maintenance.
 
