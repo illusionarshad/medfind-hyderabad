@@ -10,8 +10,8 @@ A mobile-friendly medicine brand intelligence workspace for checking exact produ
 - The official NRCeS/C-DAC CDCI Flat Files package has been inspected. A reproducible SQLite importer is in `tools/import_cdci.py`.
 - A read-only FastAPI reference-search prototype is in `api/medfind_api.py`. It requires a privately imported SQLite database and is not deployed publicly.
 - Search API v0.2 labels the reason for each text match, prioritises exact brand/product matches, preserves duplicate source records, and uses an optional FTS5 trigram index for fast substring candidate lookup.
-- The API test suite currently has 24 passing tests, including search-index behaviour, server-side API-key authentication and CORS configuration tests.
-- The official DISB v1.26 service was started locally and its substance, generic and medicine lookup endpoints were smoke-tested. It is not exposed publicly.
+- The API test suite currently has 50 passing tests, including importer validation, search-index behaviour, server-side API-key authentication, DISB client validation and CDCI-to-DISB enrichment safeguards.
+- The official DISB v1.26 service was started locally and its substance, generic and medicine lookup endpoints were smoke-tested. Actual CDCI-to-DISB medicine/generic identifier cross-checks were completed for a sample record, including a multi-ingredient generic. A server-side enrichment route is implemented and tested with mocked DISB responses; the private API is not hosted or exposed publicly.
 - No source ZIP, extracted source database, DISB JAR or DISB indexes are stored in this public repository.
 
 ## Architecture
@@ -48,6 +48,8 @@ On Windows PowerShell, set `$env:MEDFIND_DB_PATH=...` and a strong random `$env:
 API routes:
 - `GET /v1/health`
 - `POST /v1/search` with JSON body such as `{"query":"Safedox 200 mg","limit":10}` and the `X-API-Key` header
+- `POST /v1/search/enriched` with the same query body; returns a limited CDCI result set enriched through DISB medicine and generic lookups. The default limit is 5 and maximum is 10. Configure `MEDFIND_DISB_BASE_URL` only on the private API host to enable the upstream lookups.
+- `GET /v1/disb/medicine/{sctid}`, `GET /v1/disb/generic/{sctid}` and `GET /v1/disb/substance/{sctid}` for authenticated direct reference lookups
 
 See [Search API contract](docs/SEARCH_API_CONTRACT.md) for request/response fields, match-basis meanings, error behavior and safe frontend display rules.
 
@@ -56,7 +58,7 @@ The service is read-only and returns source identity/provenance fields. It does 
 ## Data and safety limitations
 
 - CDCI brand licence status is reproduced as supplied; the inspected release reports `UNKNOWN` for all BrandMaster records.
-- Brand names are not unique; results must be disambiguated by composition, strength, form and exact pack.
+- Brand names are not unique; results must be disambiguated using source identifiers, composition, source wording for strength/form and separately verified exact-pack evidence. CDCI/DISB do not supply pack-size or MRP evidence.
 - Ninety-six brand-to-generic references were unmatched in the inspected release. These remain unresolved; they are not repaired through fuzzy matching.
 - Supplier Master is not proof of Hyderabad location, current contact details, stock or authorised distributorship.
 - Missing source fields remain missing. No medicine identity or clinical detail is invented.
