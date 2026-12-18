@@ -52,6 +52,36 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def create_indexes(connection: sqlite3.Connection) -> None:
+    """Add unique identity indexes and lookup indexes to the imported masters.
+
+    The source release was checked for duplicate identifiers. Unique indexes
+    make that invariant enforceable and accelerate all ID-based joins/lookups.
+    """
+    identifier_tables = (
+        "substance", "generic", "brand", "product",
+        "supplier", "drug_form", "route",
+    )
+    for table in identifier_tables:
+        connection.execute(
+            f'CREATE UNIQUE INDEX "ux_{table}_identifier" '
+            f'ON "{table}"("identifier")'
+        )
+
+    lookup_indexes = (
+        ("idx_brand_name", "brand", "brand_name"),
+        ("idx_brand_generic", "brand", "generic_identifier"),
+        ("idx_brand_product", "brand", "product_identifier"),
+        ("idx_brand_supplier", "brand", "supplier_identifier"),
+        ("idx_generic_name", "generic", "generic_name"),
+        ("idx_product_name", "product", "product_name"),
+        ("idx_substance_name", "substance", "substance_name"),
+        ("idx_supplier_name", "supplier", "supplier_name"),
+    )
+    for name, table, column in lookup_indexes:
+        connection.execute(f'CREATE INDEX "{name}" ON "{table}"("{column}")')
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zip", required=True, type=Path, help="Official CDCI flat-file ZIP")
@@ -116,18 +146,7 @@ def main() -> int:
                     count += len(batch)
                 counts[table] = count
 
-        indexes = [
-            ("idx_brand_name", "brand", "brand_name"),
-            ("idx_brand_generic", "brand", "generic_identifier"),
-            ("idx_brand_product", "brand", "product_identifier"),
-            ("idx_brand_supplier", "brand", "supplier_identifier"),
-            ("idx_generic_name", "generic", "generic_name"),
-            ("idx_product_name", "product", "product_name"),
-            ("idx_substance_name", "substance", "substance_name"),
-            ("idx_supplier_name", "supplier", "supplier_name"),
-        ]
-        for name, table, column in indexes:
-            con.execute(f'CREATE INDEX "{name}" ON "{table}"("{column}")')
+        create_indexes(con)
 
         con.execute("CREATE TABLE import_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         metadata = {
