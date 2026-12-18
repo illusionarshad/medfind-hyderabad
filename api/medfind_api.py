@@ -168,9 +168,22 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
             substance_ids = [x for x in (row["substance_identifier"] or "").split("+") if x]
             route_ids = [x for x in (row["route_of_administration"] or "").split("+") if x]
             dose_form_ids = [x for x in (row["dose_form"] or "").split("+") if x]
+            identity_gaps = [
+                "Strength is not supplied as a separate structured field; use the generic source wording verbatim and do not infer a normalized strength.",
+                "Pack size is not supplied in this reference source; verify the exact physical pack separately.",
+            ]
+            if not dose_form_ids or len(_lookup_names(connection, "drug_form", "identifier", "dose_form", dose_form_ids)) != len(dose_form_ids):
+                identity_gaps.append("One or more dosage-form links are missing or unresolved in the source.")
+            if not substance_ids or len(_lookup_names(connection, "substance", "identifier", "substance_name", substance_ids)) != len(substance_ids):
+                identity_gaps.append("One or more ingredient links are missing or unresolved in the source.")
+
             results.append({
                 "source": SOURCE_RELEASE,
                 "match_basis": _match_basis(row, query),
+                "source_identity_status": "partial_source_identity",
+                "identity_gaps": identity_gaps,
+                "strength": {"value": None, "status": "not_separately_structured_in_source"},
+                "pack_size": {"value": None, "status": "not_supplied_in_source"},
                 "brand_id": row["brand_id"],
                 "brand_name": row["brand_name"],
                 "product_id": row["product_identifier"],
