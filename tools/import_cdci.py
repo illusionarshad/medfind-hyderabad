@@ -78,7 +78,7 @@ def main() -> int:
                     raise ValueError(f"Expected exactly one {basename}; found {len(matches)}")
                 raw = archive.read(matches[0])
                 hashes[basename] = sha256(raw)
-                rows = csv.reader(io.StringIO(raw.decode("utf-8-sig")), delimiter="\\t")
+                rows = csv.reader(io.StringIO(raw.decode("utf-8-sig")), delimiter="\t")
                 headers = next(rows, [])
                 # A few source files have a trailing tab; ignore unnamed trailing columns.
                 while headers and headers[-1] == "":
