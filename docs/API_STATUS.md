@@ -45,12 +45,12 @@ The API search logic was exercised against that imported database with sample se
 
 ## Automated tests
 
-The expanded API test suite passed in GitHub Actions on commit `f6591cba19a889fbf95a8b0af3ceaee0dea43473`:
-- **13 passed**
-- Coverage includes linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling, input bounds, HTTP response contract, zero-result response, missing-database health response, invalid HTTP request handling, default-disabled CORS and explicit-origin parsing/rejection of wildcards.
-- One dependency deprecation warning was reported by Starlette about using `httpx` with its test client. It did not fail the suite and should be reviewed during dependency maintenance.
-- Coverage includes linked identity resolution, exact-match ranking, explicit match-basis labels, duplicate brand-name preservation, literal SQL wildcard handling, input bounds, HTTP response contract, zero-result response, missing-database health response and invalid HTTP request handling.
-- One dependency deprecation warning was reported by Starlette about using `httpx` with its test client. It did not fail the suite and should be reviewed during dependency maintenance.
+The expanded API test suite passed in GitHub Actions on commit `ea4aa93d7eb12e7ec5ad082ac3b5b09d648ef9be`:
+- **16 passed**
+- Coverage includes identity resolution, exact-match ranking, duplicate preservation, SQL wildcard handling, input bounds, HTTP response contracts, zero-result handling, missing-database health, invalid requests, CORS defaults and wildcard rejection, missing/incorrect API-key rejection, fail-closed behavior when no server key is configured, and successful authenticated search.
+- One non-blocking Starlette/httpx test-client deprecation warning remains.
+
+The API requires `MEDFIND_API_KEY` for search requests. The secret belongs only in server-side environment/secret storage. Never place it in GitHub Pages JavaScript or a mobile app bundle.
 
 ## Search behavior (API v0.2)
 
@@ -75,6 +75,8 @@ Import the official flat files into a local, ignored folder:
 python tools/import_cdci.py --zip /path/to/CommonDrugCodesForIndia_FlatFilePackage.zip --output ./private-data/medfind_cdci.sqlite
 ```
 
+Set a strong random secret in the server environment variable `MEDFIND_API_KEY` before starting the service. Search requests must send it as `X-API-Key`. Do not commit the secret or expose it to a browser/mobile client.
+
 Start the service:
 
 ```bash
@@ -94,7 +96,7 @@ Example request body:
 {"query":"Safedox 200 mg","limit":10}
 ```
 
-Send it as JSON to `POST /v1/search`.
+Send it as JSON to `POST /v1/search` with the `X-API-Key` header.
 
 ## Not yet deployed
 
