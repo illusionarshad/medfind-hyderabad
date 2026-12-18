@@ -1,0 +1,100 @@
+# MedFind Hyderabad — private supplier evidence architecture
+
+**Status:** Design and validation models only. No supplier evidence database, public API, upload endpoint or hosted service has been created.
+
+## 1. Boundary
+
+Supplier/compliance evidence is a separate domain from CDCI and DISB medicine reference identity.
+
+- CDCI/DISB identify source medicine records; they do not establish a Hyderabad distributor, current price, authorisation or stock.
+- A public supplier listing is not proof of legal identity or a valid Telangana drug licence.
+- An ODLS licence result does not prove manufacturer authorisation or availability of a particular medicine.
+- Manufacturer authorisation is scoped to the exact supplier legal entity, manufacturer, products, territory and validity period.
+- Availability is a time-bound confirmation for an exact brand, strength, dosage form, pack size and quantity.
+- Regulatory intelligence is a separate, source-backed timeline. An allegation, seizure or investigation must not be rewritten as a conviction or final finding.
+
+No patient data, prescription information or PHI belongs in this store.
+
+## 2. Normalized record groups
+
+| Record group | Primary key | Purpose |
+|---|---|---|
+| Supplier entity | supplier_id | Public name, legal name, business address and public business contact details |
+| Evidence artifact | evidence_id | Source URL/reference, capture/observation/check timestamps, reviewer, entity-match result, summary and optional SHA-256 |
+| ODLS licence check | check_id | Licence type/number, returned legal name and premises, exact identity match, result and validity period |
+| Manufacturer authorisation | authorisation_id | Manufacturer and supplier legal names, exact product scope, territory, channel and validity |
+| Product availability | availability_id | Exact brand/strength/form/pack, quantity, availability status, confirmation time and channel |
+| Regulatory event | event_id | Issuing authority, notice reference/date, event type, factual summary and legal-outcome status |
+| Audit event | audit_id | Actor, action, affected record, timestamp and change summary |
+
+The Pydantic models in `api/supplier_evidence_models.py` validate individual records. They are not a database or a complete relational integrity layer. Foreign-key checks, uniqueness, transactionality and immutable audit storage remain persistence-layer requirements.
+
+## 3. Evidence lifecycle
+
+1. **Lead capture:** Create supplier entity from a public business source. Status remains `not_reviewed` / `not_checked`.
+2. **Entity resolution:** Compare public name, exact legal name and premises against official records. Record `matched`, `mismatch` or `inconclusive`; do not silently merge similar names.
+3. **ODLS check:** A human reviewer uses Telangana ODLS Third-Party Verification, records the selected licence type, licence number, returned legal name/address, result, check timestamp and evidence artifact. If no result or no exact entity match, do not mark active/verified.
+4. **Manufacturer authorisation:** Obtain confirmation from the manufacturer's official channel. Record supplier legal name, product scope, territory, confirmation channel and validity. A supplier's own claim is insufficient.
+5. **Availability:** Record only a supplier confirmation for an exact brand, strength, dosage form, pack size and quantity. Apply an expiry/recheck window; do not display stale evidence as live stock.
+6. **Regulatory review:** Add notices as dated events. Preserve the original source and distinguish investigation, proceedings, final finding and clearance.
+7. **Audit:** Every status change or evidence supersession records actor, time, affected record and reason. Corrections supersede earlier evidence; they do not silently erase history.
+
+## 4. Telangana ODLS operating rule
+
+The Telangana DCA's Press Note No. 31/DCA/2025 (05 March 2025) states that retail pharmacies must verify the genuineness of a wholesaler/distributor licence on ODLS before purchase, and wholesalers must verify the receiving retail pharmacy's licence before supply.
+
+- Official portal: https://odls.telangana.gov.in/ThirdPartypublicview.aspx
+- Official DCA press note: https://dca.telangana.gov.in/openfile.php?f=330
+
+The portal's Third Party Verification page currently presents a licence-type selector and name field. The application must not automate around CAPTCHA, authentication, or other access controls. If the human-accessible result cannot be obtained or interpreted, leave the check as pending/not checked and request a reviewer-provided result.
+
+An ODLS result is evidence of the licence record returned by the portal at the recorded time. It is not a guarantee of product quality, manufacturer authorisation, current stock or future licence status.
+
+## 5. Status presentation rules
+
+Never collapse all dimensions into a single green “Verified” badge.
+
+| Evidence dimension | Permitted user-facing wording |
+|---|---|
+| Public website/listing | Publicly listed; not independently verified |
+| Legal entity | Matched to official record / mismatch / not checked |
+| ODLS licence | Active on ODLS as checked at [timestamp] / expired / cancelled / not found / not checked |
+| Manufacturer authorisation | Manufacturer-confirmed for [scope/territory] until [date] / not confirmed |
+| Product availability | Supplier confirmed [quantity] at [timestamp] for exact pack / not available at that time / not checked |
+| Regulatory intelligence | Notice found; investigation/proceedings/final finding as stated by source |
+| Contact | Website checked / contact reached / unreachable |
+
+“No flag found in checked sources” must include the sources and date range checked. It must not be described as a clean record.
+
+## 6. Privacy and security controls before persistence
+
+- Keep the supplier store separate from the public GitHub repository and public Pages app.
+- Do not commit source screenshots, licence scans, invoices, private correspondence, API keys or a supplier database.
+- Store only business contact information and compliance evidence necessary for the stated workflow.
+- Restrict access by role; log reads/exports of sensitive evidence where appropriate.
+- Encrypt storage and backups; define retention and deletion rules before collecting documents.
+- Redact personal mobile numbers, personal email addresses, signatures and unrelated personal identifiers from uploaded evidence where they are not needed.
+- Never accept patient identifiers, prescription data or PHI.
+- Do not expose reviewer IDs publicly; use internal identifiers.
+- No public write endpoint. Any later API must have authentication, authorisation, rate limits, validation, audit logging and a privacy review.
+
+## 7. Persistence decision
+
+Do not choose or provision a cloud database yet. For the next implementation stage, first review the normalized models and add persistence only after deciding:
+- whether the store is single-user or multi-reviewer;
+- whether evidence files must be retained or only source references and hashes;
+- who can view, add, amend and export supplier records;
+- retention, backup and deletion requirements.
+
+A separate private SQLite database can support a single-reviewer prototype; a managed private PostgreSQL service is more appropriate if multi-user access, concurrent review or role-based permissions become necessary. Neither is provisioned by this change.
+
+## 8. Test and acceptance gates
+
+- Positive licence claims require an ODLS result and exact legal-entity match.
+- Authorisation is scoped to manufacturer, legal supplier, product list, territory and dates.
+- Availability requires exact pack identity, quantity and a timestamp.
+- Regulatory event records preserve the distinction between investigation and final legal outcome.
+- All evidence records have timezone-aware timestamps and reviewer attribution.
+- Unknown fields are rejected; no implicit `verified=True` field exists.
+- No patient/PHI fields are defined.
+- No data is publicly deployed or persisted by these models.
