@@ -109,3 +109,8 @@ The client must distinguish a valid zero-result response from a failed/unavailab
 Before the client calls a hosted API, the project must complete source-license/attribution review, select an approved private-data hosting model, configure HTTPS, a server-side gateway for public clients, rate limits, monitoring, backups and a strict CORS allow-list. Keep `MEDFIND_API_KEY` in the hosting provider’s secret manager, never in frontend code. The source-derived SQLite database must remain outside the public GitHub repository.
 
 Until those gates are complete, the public GitHub Pages app remains a research/evidence notebook and must not imply that live CDCI search is available.
+
+
+## Search implementation note
+
+When the imported database contains the `brand_search` FTS5 trigram table, queries of at least three characters use it for candidate selection. Two-character searches and older databases without that table use escaped SQL LIKE matching. The FTS index only accelerates name matching; the response fields and source limitations remain unchanged.
