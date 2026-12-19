@@ -10,7 +10,7 @@ The matching DISB v1.26 release is described as ready to deploy, with an embedde
 
 **This is now the preferred technical path to evaluate before trying to reverse-engineer the Drug Registry web application.** It may provide the medicine identity/composition layer MedFind needs without depending on undocumented endpoints. It does not solve live MRP/pack pricing, Hyderabad stock availability, public distributor contacts or confirmation of authorised local distributorship.
 
-The CDCI flat-file and DISB packages each have a License.txt governing use. Do not assume commercial use, redistribution, public hosting or embedding in a public GitHub repository is permitted until those terms are reviewed. The actual package archives and their license files still need to be obtained and inspected.
+The official CDCI Flat Files and DISB v1.26 archives have since been obtained and inspected locally. Their included License.txt conditions were reviewed at a high level: non-SNOMED content is subject to the package's stated CC BY 4.0 conditions for use within India, while SNOMED CT International Release content remains subject to SNOMED CT Affiliate License terms and brand/trade names remain the respective owners' property. Do not assume unrestricted commercial redistribution, public hosting or embedding in a public GitHub repository. The full legal and attribution review remains a gate before redistribution.
 
 Official sources:
 - NRCeS National Releases: https://www.nrces.in/services/national-releases
@@ -45,12 +45,12 @@ Current gate: no supported public API contract was identified in the reviewed po
 
 ### Phase B — medicine identity and composition adapter
 Preferred evaluation order:
-1. Obtain the official December 2026 CDCI Flat Files and DISB v1.26 distribution archives from NRCeS.
-2. Inspect both License.txt files and confirm permitted use, redistribution, commercial use, attribution and update obligations.
-3. Inspect package README/configuration and DISB API/OpenAPI documentation; verify deployment requirements, endpoints, search semantics and resource footprint.
-4. Build a local proof of concept against the official package, testing brand → generic → composition/strength → dosage form/route → manufacturer.
-5. Only after the license and technical tests pass, select a server-side deployment model. Do not expose a DISB service or credentials directly from GitHub Pages.
-6. Preserve dataset release/version, source code, exact product identity and checked-at date with every result.
+1. Completed: obtain the official December 2026 CDCI Flat Files and DISB v1.26 archives.
+2. Completed at a preliminary level: inspect both License.txt files and record SNOMED CT and brand/trade-name restrictions; obtain a full legal review before redistribution.
+3. Completed: inspect package README/configuration and DISB API/OpenAPI documentation, verify local service startup and smoke-test the three reference endpoints.
+4. Completed: build a local proof of concept against actual CDCI and DISB data, including brand → generic → composition → dosage form/route → manufacturer cross-reference checks.
+5. Completed: build a zero-cost local-only API and browser UI, with loopback-only access and a private ignored database. Do not expose a DISB service or credentials directly from GitHub Pages.
+6. Implemented: preserve dataset release/version, source identifiers and update dates with reference results.
 
 If the DISB package cannot be deployed within a practical low-cost hosting budget, assess parsing the licensed flat-file package into a small server-side indexed database. Do not put the entire raw dataset in the public repository until the license explicitly permits redistribution.
 
