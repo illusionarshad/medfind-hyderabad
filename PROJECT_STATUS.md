@@ -1,47 +1,46 @@
 # MedFind Hyderabad — project status
 
+**Last implementation review:** 19 December 2026
+
 ## Current state
-The repository contains a mobile-friendly static research workspace. It accepts a medicine brand, strength, dosage form and pack size, then prepares focused links for composition, manufacturer, same-composition brand comparison, price and Hyderabad supplier research. It also includes a browser-local evidence notebook with structured capture and CSV export.
 
-This is **not yet an automated medicine lookup service**. It does not independently retrieve, parse, reconcile, or verify medicine records, current MRP, or Hyderabad stockist availability. Evidence records are stored only in the current browser/device and are not synchronised to a server. The interface is deployed on GitHub Pages.
+The project now has two distinct experiences:
 
-## Required product workflow
-For each search, the production app should return:
-- Exact brand, strength, dosage form, pack size, and generic composition.
-- Manufacturer/marketer and source evidence.
-- MRP/price with pack basis, source date, and any discrepancy.
-- Hyderabad distributor/stockist details only when publicly evidenced.
-- Supplier classification: manufacturer-confirmed authorised distributor, publicly listed stockist (authorisation unconfirmed), wholesale supplier (availability to confirm), or not identified.
-- Source URLs, last-checked timestamp, and confidence per field.
+1. **Public GitHub Pages research workspace:** a static evidence notebook with research-link preparation and browser-local evidence capture/export. It does not access the private medicine database.
+2. **Zero-cost local medicine search:** a separate FastAPI + SQLite application for one Windows computer. It is designed to run on loopback only, with a local UI at `http://127.0.0.1:8765/`. The source database stays in an ignored private folder and is never uploaded to GitHub Pages.
 
-## Verification policy
-- Never infer composition from a similar brand or different strength.
-- Never present a search result or directory listing as proof of authorised distributorship.
-- Never invent prices, supplier contacts, or stock availability.
-- Treat alternatives as same-composition informational matches, not substitution advice.
-- Clearly flag missing or conflicting evidence for pharmacist confirmation.
+A double-click Windows launcher, `START_MEDFIND_WINDOWS.bat`, creates a Python virtual environment, installs the API dependencies, imports the official CDCI package into a private local database and starts the local search UI. Python 3.11 is expected. The first setup requires internet access to install dependencies and a copy of the official CDCI ZIP.
 
-## Data-source access findings
+## Completed technical work
 
-The official PIB release describes the ABDM Drug Registry as containing branded drugs, generic drugs and substances, and states that the registry offers open APIs. The official ABDM integration guidance says developers apply through the ABDM sandbox for access to its APIs and documentation; production API keys follow the applicable verification/certification process. The Drug Registry-specific API contract and access requirements still need to be confirmed before implementation. Do not assume that generic ABDM health-record APIs are the Drug Registry API.
+- Official CDCI Flat Files and DISB v1.26 archives were obtained and inspected locally.
+- CDCI import pipeline validated all seven masters, row widths, headers, identifier uniqueness and source relationship diagnostics.
+- Full CDCI dataset imported into a local SQLite database and benchmarked; the database and archives were not committed to GitHub.
+- Read-only FastAPI reference search supports FTS5 trigram acceleration with legacy LIKE fallback.
+- DISB v1.26 endpoints were smoke-tested locally. CDCI-to-DISB medicine/generic identifier cross-reference logic is implemented and tested with mocked upstream responses.
+- Price evidence validation distinguishes printed pack MRP, NPPA price evidence and retailer listing prices.
+- Private supplier evidence schema, validation models, immutable evidence/audit storage, transactional lead creation, audited profile updates, review status transitions and deterministic review queue are implemented as internal service building blocks.
+- Supplier leads and their licence, authorisation, availability and regulatory status are not populated or certified by these code modules. Public supplier research leads remain separate from verification claims.
+- Local-only search mode accepts requests only when explicitly enabled and the actual peer IP is loopback. The Windows launcher binds the service to `127.0.0.1`.
+- Automated GitHub Actions validation: **131 passing tests**, one non-blocking dependency deprecation warning. The Windows setup script is also compiled in CI.
 
-Official references:
-- https://www.pib.gov.in/PressReleasePage.aspx?PRID=2278991
-- https://drugregistry.abdm.gov.in/
-- https://sandbox.abdm.gov.in/docs/apis
-- https://abdm.gov.in/strapicms/uploads/HIP_HIU_Guidelines_f85df336ec.pdf
+## Important limitations
 
-The NPPA Pharma Sahi Daam portal is the primary government price-checking reference. Its public interface requires selecting a suggested brand/formulation and applying relevant strength/dosage/pack filters; do not treat a generic web search as an NPPA result.
+- The CDCI reference source does not provide a separately structured strength field or pack size for every record; MedFind does not infer them.
+- The inspected release reports `UNKNOWN` for all BrandMaster licence statuses.
+- No current MRP, retailer price, live stock, Hyderabad distributor availability or manufacturer-authorisation proof is returned by CDCI/DISB.
+- The local app currently implements medicine-reference search. It is not a complete private supplier-review interface.
+- The public GitHub Pages app is not connected to the local database and cannot search it remotely.
+- No public API or cloud hosting has been deployed.
+- SNOMED CT Affiliate License and attribution conditions must be reviewed before redistributing any source-derived content. The private database must remain outside the public repository.
 
-## Deployment status
-GitHub Pages is enabled with GitHub Actions. The public site is https://illusionarshad.github.io/medfind-hyderabad/. The deployment workflow succeeded for commit `3362fe0d975579c0b02ed1effec56eb7242e44bb` (run `50387422589`). The GitHub connection can create and update repository files; it does not expose the Pages site configuration operation.
+## Owner action needed for real-device validation
 
-## Latest implementation update\nThe search form now separates strength, dosage form and pack size; adds a same-composition brand research link; and includes explicit evidence/safety rules in the interface. Commit: `4b90f5fdbaea8e4dea5fcd2c7186cb97bb69444c`.\n\n## Next milestones
-1. Verify the deployed evidence notebook on a phone and confirm save, reload, delete and CSV export behaviour.
-2. Obtain the Drug Registry-specific API contract and approved sandbox access before writing an API adapter.
-3. Investigate an approved NPPA data interface or permitted export; do not scrape private endpoints.
-4. Add structured result cards, field-level confidence and provenance once trusted retrieval is available.
-5. Test against known products and primary packaging/manufacturer evidence before store use.
+The only remaining immediate user action is to download/extract the repository ZIP, keep the official CDCI ZIP in Downloads (or select it when prompted), and double-click `START_MEDFIND_WINDOWS.bat`. This is required to validate Windows-specific installation and browser behavior on the owner's actual computer. No terminal commands are required.
 
-## Deployment history
-The initial Pages runs failed because the site had not yet been enabled. The owner later selected GitHub Actions as the publishing source. Run `50379698974` then completed successfully, and the new evidence notebook deployment `50387422589` also completed successfully. Current deployment is confirmed by GitHub Actions; the owner also confirmed the public site loads.
+See [zero-cost local install guide](docs/ZERO_COST_LOCAL_INSTALL.md).
+
+## Live links
+
+- Public research workspace: https://illusionarshad.github.io/medfind-hyderabad/
+- GitHub repository: https://github.com/illusionarshad/medfind-hyderabad
