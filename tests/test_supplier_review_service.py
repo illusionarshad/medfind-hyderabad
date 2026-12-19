@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from api.supplier_evidence_models import EvidenceArtifact, SupplierEntity
-from api.supplier_review_service import add_evidence, change_review_status, create_supplier
+from api.supplier_review_service import add_evidence, change_review_status, create_supplier, update_supplier
 from api.supplier_store import connect_database, initialize_database
 
 
@@ -227,5 +227,65 @@ def test_supplier_creation_rolls_back_when_audit_fails(tmp_path):
         with pytest.raises(Exception, match="audit unavailable"):
             create_supplier(connection, supplier_entity(), actor_id="reviewer-1", audit_id="a-create")
         assert connection.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_update_supplier_profile_and_audit_atomically(tmp_path):
+    connection = db(tmp_path)
+    try:
+        updated = NOW.replace(minute=1)
+        changed = supplier_entity()
+        changed.public_name = "Example Pharma Updated"
+        changed.updated_at = updated
+        assert update_supplier(
+            connection, changed, expected_updated_at=NOW,
+            actor_id="reviewer-2", audit_id="a-update",
+        ) == ("s1", updated.isoformat())
+        row = connection.execute("SELECT * FROM suppliers WHERE supplier_id='s1'").fetchone()
+        audit = connection.execute("SELECT * FROM supplier_audit_events WHERE audit_id='a-update'").fetchone()
+        assert row["public_name"] == "Example Pharma Updated"
+        assert row["created_at"] == NOW.isoformat()
+        assert audit["action"] == "supplier_updated"
+        assert "claims remain unchanged" in audit["change_summary"]
+    finally:
+        connection.close()
+
+
+def test_update_supplier_rejects_stale_profile_version(tmp_path):
+    connection = db(tmp_path)
+    try:
+        connection.execute("UPDATE suppliers SET updated_at=? WHERE supplier_id='s1'", (NOW.replace(minute=2).isoformat(),))
+        connection.commit()
+        changed = supplier_entity()
+        changed.updated_at = NOW.replace(minute=3)
+        with pytest.raises(ValueError, match="changed concurrently"):
+            update_supplier(
+                connection, changed, expected_updated_at=NOW,
+                actor_id="reviewer-2", audit_id="a-update",
+            )
+        assert connection.execute("SELECT public_name FROM suppliers").fetchone()[0] == "Example Pharma"
+        assert connection.execute("SELECT COUNT(*) FROM supplier_audit_events").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_update_supplier_and_audit_roll_back_together(tmp_path):
+    connection = db(tmp_path)
+    try:
+        connection.execute("""CREATE TRIGGER reject_supplier_update_audit BEFORE INSERT ON supplier_audit_events
+            WHEN NEW.action='supplier_updated'
+            BEGIN SELECT RAISE(ABORT,'audit unavailable'); END""")
+        connection.commit()
+        changed = supplier_entity()
+        changed.public_name = "Changed Name"
+        changed.updated_at = NOW.replace(minute=1)
+        with pytest.raises(Exception, match="audit unavailable"):
+            update_supplier(
+                connection, changed, expected_updated_at=NOW,
+                actor_id="reviewer-2", audit_id="a-update",
+            )
+        assert connection.execute("SELECT public_name FROM suppliers").fetchone()[0] == "Example Pharma"
+        assert connection.execute("SELECT COUNT(*) FROM supplier_audit_events").fetchone()[0] == 0
     finally:
         connection.close()
