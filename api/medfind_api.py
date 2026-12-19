@@ -5,13 +5,15 @@ does not provide clinical advice, price, stock, or distributor authorisation.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -20,6 +22,29 @@ from api import disb_client
 DB_PATH = Path(os.getenv("MEDFIND_DB_PATH", "private-data/medfind_cdci.sqlite"))
 SOURCE_RELEASE = os.getenv("MEDFIND_SOURCE_RELEASE", "NRCeS CDCI Flat Files (December 2026)")
 API_KEY = os.getenv("MEDFIND_API_KEY", "").strip()
+LOCAL_ONLY = os.getenv("MEDFIND_LOCAL_ONLY", "").strip().lower() in {"1", "true", "yes"}
+LOCAL_APP_PATH = Path(__file__).resolve().parent.parent / "local_app" / "index.html"
+
+
+def _is_loopback_host(host: str | None) -> bool:
+    """Return true only for a literal loopback IP address."""
+    if not host:
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _authorize_search(x_api_key: str | None, client_host: str | None) -> None:
+    """Require a server key, or explicit local-only mode from loopback clients."""
+    if API_KEY:
+        if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
+            raise HTTPException(status_code=401, detail="Invalid or missing API key")
+        return
+    if LOCAL_ONLY and _is_loopback_host(client_host):
+        return
+    raise HTTPException(status_code=503, detail="Search API authentication is not configured")
 
 
 def parse_cors_origins(raw: str | None) -> list[str]:
@@ -253,6 +278,15 @@ def search_reference(query: str, limit: int = 20) -> list[dict[str, Any]]:
         connection.close()
 
 
+@app.get("/", include_in_schema=False)
+def local_app(request: Request):
+    """Serve the local search UI only to loopback clients in explicit local mode."""
+    if not LOCAL_ONLY or not request.client or not _is_loopback_host(request.client.host):
+        raise HTTPException(status_code=404, detail="Not found")
+    if not LOCAL_APP_PATH.is_file():
+        raise HTTPException(status_code=503, detail="Local search interface is not installed")
+    return FileResponse(LOCAL_APP_PATH, media_type="text/html")
+
 @app.get("/v1/health")
 def health() -> dict[str, str]:
     try:
@@ -268,22 +302,19 @@ def health() -> dict[str, str]:
 
 @app.post("/v1/search")
 def search(
-    request: SearchRequest,
+    search_request: SearchRequest,
+    request: Request,
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> dict[str, Any]:
-    # Fail closed if an operator has not configured a server-side key.
-    if not API_KEY:
-        raise HTTPException(status_code=503, detail="Search API authentication is not configured")
-    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
-        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    _authorize_search(x_api_key, request.client.host if request.client else None)
     try:
-        matches = search_reference(request.query, request.limit)
+        matches = search_reference(search_request.query, search_request.limit)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail="Reference database is not installed") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "query": request.query.strip(),
+        "query": search_request.query.strip(),
         "count": len(matches),
         "source": SOURCE_RELEASE,
         "results": matches,
