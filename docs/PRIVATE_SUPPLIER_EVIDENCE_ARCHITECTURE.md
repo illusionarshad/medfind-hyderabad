@@ -118,3 +118,15 @@ A read-only queue builder is available in `api/supplier_review_queue.py`. It der
 The queue requires an explicit timezone-aware `as_of` timestamp, making tests deterministic and preventing hidden dependence on a server clock. Its configurable ODLS review age and expiry horizon are internal operational settings only; they are not statutory renewal periods and do not alter evidence status. Queue generation never updates supplier records or converts missing evidence into a negative or positive claim.
 
 The queue is currently a library function with tests, not a public endpoint or dashboard. It has no automated ODLS access and no scheduled polling.
+
+## 11. Transactional evidence intake and review decisions
+
+`api/supplier_review_service.py` adds two internal service functions; neither is exposed as an HTTP route.
+
+- Evidence intake accepts a validated evidence model only when the supplier exists and at least one source URL/reference is supplied. It rejects cross-supplier or duplicate supersession, and stores metadata, summary and optional SHA-256 only. It does not store file blobs or screenshots.
+- Evidence supersession appends a new evidence row and retains the earlier row unchanged. A previous evidence record can have only one direct successor in this prototype.
+- Review-status changes enforce the explicit workflow: `not_reviewed -> in_review/on_hold`, `in_review -> reviewed/on_hold`, `reviewed -> in_review/on_hold`, and `on_hold -> in_review`.
+- Every status change requires a nonblank reviewer, timezone-aware timestamp, nonblank reason and audit ID. The supplier update and audit insert occur in one SQLite transaction; failure of either rolls back both.
+- Evidence insertion and its audit event are likewise atomic. The service changes only workflow status; it never infers ODLS validity, manufacturer authorisation, product availability or regulatory outcome.
+
+Tests cover every allowed transition, rejected transitions, missing reviewer reason/source, timezone enforcement, same-supplier supersession, immutable history and rollback when audit insertion fails. These are service-level tests, not a security review or production-readiness sign-off.
