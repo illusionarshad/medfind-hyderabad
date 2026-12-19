@@ -83,6 +83,21 @@ def test_review_transition_requires_reviewer_reason_and_aware_timestamp(tmp_path
         connection.close()
 
 
+def test_review_status_compare_and_set_rejects_stale_update(tmp_path):
+    connection = db(tmp_path)
+    try:
+        connection.execute("""CREATE TRIGGER ignore_review_update BEFORE UPDATE OF current_review_status ON suppliers
+            BEGIN SELECT RAISE(IGNORE); END""")
+        connection.commit()
+        with pytest.raises(ValueError, match="changed concurrently"):
+            change_review_status(connection, supplier_id="s1", new_status="in_review",
+                reviewer_id="r", occurred_at=NOW, reason="Review started.", audit_id="a1")
+        assert connection.execute("SELECT current_review_status FROM suppliers").fetchone()[0] == "not_reviewed"
+        assert connection.execute("SELECT COUNT(*) FROM supplier_audit_events").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
 def test_review_status_and_audit_roll_back_together(tmp_path):
     connection = db(tmp_path)
     try:
