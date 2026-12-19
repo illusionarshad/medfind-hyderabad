@@ -171,3 +171,64 @@ def add_evidence(
              evidence.supersedes_evidence_id),
         )
     return evidence.evidence_id
+
+
+def update_supplier(
+    connection: sqlite3.Connection,
+    supplier: SupplierEntity,
+    *,
+    expected_updated_at: datetime,
+    actor_id: str,
+    audit_id: str,
+) -> tuple[str, str]:
+    """Update a supplier profile with optimistic concurrency and an audit event.
+
+    The caller must provide the timestamp from the profile version it reviewed.
+    A stale edit is rejected instead of overwriting a newer reviewer change.
+    """
+    actor = _required_text(actor_id, "actor_id", 128)
+    aid = _required_text(audit_id, "audit_id", 128)
+    expected = _timestamp(expected_updated_at)
+    updated = _timestamp(supplier.updated_at)
+    if supplier.updated_at <= expected_updated_at:
+        raise ValueError("updated_at must be later than expected_updated_at")
+
+    with connection:
+        row = connection.execute(
+            "SELECT updated_at FROM suppliers WHERE supplier_id=?",
+            (supplier.supplier_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("supplier does not exist")
+        if row["updated_at"] != expected:
+            raise ValueError("supplier profile changed concurrently; reload before retrying")
+
+        result = connection.execute(
+            """UPDATE suppliers SET
+                public_name=?, legal_name=?, address=?, public_phone=?, public_email=?,
+                website=?, source_status=?, updated_at=?
+            WHERE supplier_id=? AND updated_at=?""",
+            (
+                supplier.public_name.strip(),
+                supplier.legal_name.strip() if supplier.legal_name else None,
+                supplier.address.strip() if supplier.address else None,
+                supplier.public_phone.strip() if supplier.public_phone else None,
+                str(supplier.website) if supplier.website else None,
+                supplier.source_status,
+                updated,
+                supplier.supplier_id,
+                expected,
+            ),
+        )
+        if result.rowcount != 1:
+            raise ValueError("supplier profile changed concurrently; reload before retrying")
+        connection.execute(
+            """INSERT INTO supplier_audit_events
+            (audit_id,supplier_id,actor_id,action,record_type,record_id,occurred_at,change_summary)
+            VALUES (?,?,?,'supplier_updated','supplier',?,?,?)""",
+            (
+                aid, supplier.supplier_id, actor, supplier.supplier_id, updated,
+                "Supplier public profile fields updated; licence, authorisation and availability claims remain unchanged.",
+            ),
+        )
+    return supplier.supplier_id, updated
