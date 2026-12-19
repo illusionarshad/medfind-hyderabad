@@ -6,9 +6,9 @@ A mobile-friendly medicine brand intelligence workspace for checking exact produ
 
 ## Current status
 
-- The public GitHub Pages app is a research/evidence notebook. It does not yet perform automated database search.
+- The public GitHub Pages app remains a research/evidence notebook. A separate local-only search app is now included for zero-cost use on one Windows computer; it reads the private local database and is not exposed publicly.
 - The official NRCeS/C-DAC CDCI Flat Files package has been inspected. A reproducible SQLite importer is in `tools/import_cdci.py`.
-- A read-only FastAPI reference-search prototype is in `api/medfind_api.py`. It requires a privately imported SQLite database and is not deployed publicly.
+- A read-only FastAPI reference-search service is in `api/medfind_api.py`. It supports a server-key mode for a future trusted gateway and a loopback-only mode for the zero-cost local Windows app. It is not deployed publicly.
 - Search API v0.2 labels the reason for each text match, prioritises exact brand/product matches, preserves duplicate source records, and uses an optional FTS5 trigram index for fast substring candidate lookup.
 - Typed price-evidence validation models now distinguish printed pack MRP, NPPA price references and retailer listing prices; they enforce separate required fields and pack-identity rules. They are validation building blocks only, not a persistence layer or live price service.
 - Supplier evidence models keep public listings, legal identity, Telangana ODLS licence status, manufacturer authorisation, product-specific availability and adverse regulatory intelligence separate. A private SQLite schema prototype, deterministic review queue and transactional supplier-intake/evidence/review services now exist. Review status transitions require reviewer attribution, timestamp and reason; supplier profile updates use optimistic concurrency; profile/evidence/audit writes are atomic and evidence is append-only. No supplier database has been populated, no private reviewer interface or public supplier API has been deployed, and Hyderabad supplier contacts remain research leads only; no licence or authorisation has been independently verified.
@@ -24,7 +24,7 @@ A mobile-friendly medicine brand intelligence workspace for checking exact produ
 3. **Separate evidence layers:** pack MRP, NPPA price evidence, retailer listings, Hyderabad supplier contacts, stock confirmation and distributor authorisation are not inferred from CDCI/DISB.
 4. **Public client:** GitHub Pages static app; a hosted API is a later decision after deployment, privacy, security and licensing review.
 
-## Local API setup
+## Zero-cost local Windows app\n\nDownload and extract the repository ZIP, keep the official CDCI Flat Files ZIP in Downloads, then double-click `START_MEDFIND_WINDOWS.bat`. The launcher creates the local Python environment, imports the private database once and opens the local search interface. The app binds only to `127.0.0.1`; it is not a multi-user/network service. See [Zero-cost local install](docs/ZERO_COST_LOCAL_INSTALL.md).\n\n## Local API setup
 
 Use Python 3.10+.
 
