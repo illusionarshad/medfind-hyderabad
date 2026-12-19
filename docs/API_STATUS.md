@@ -45,8 +45,7 @@ The API search logic was exercised against that imported database with sample se
 
 ## Automated tests
 
-The expanded API test suite passed in GitHub Actions on commit `ea4aa93d7eb12e7ec5ad082ac3b5b09d648ef9be`:
-- **16 passed**
+The expanded API test suite most recently passed in GitHub Actions with **131 passed** and one non-blocking dependency deprecation warning. Coverage includes importer, search, authentication, local loopback mode, DISB validation/enrichment, price evidence, supplier validation, persistence and transactional review services.
 - Coverage includes identity resolution, exact-match ranking, duplicate preservation, SQL wildcard handling, input bounds, HTTP response contracts, zero-result handling, missing-database health, invalid requests, CORS defaults and wildcard rejection, missing/incorrect API-key rejection, fail-closed behavior when no server key is configured, and successful authenticated search.
 - One non-blocking Starlette/httpx test-client deprecation warning remains.
 
