@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from api.supplier_evidence_models import EvidenceArtifact
-from api.supplier_review_service import add_evidence, change_review_status
+from api.supplier_evidence_models import EvidenceArtifact, SupplierEntity
+from api.supplier_review_service import add_evidence, change_review_status, create_supplier
 from api.supplier_store import connect_database, initialize_database
 
 
@@ -176,5 +176,56 @@ def test_failed_evidence_audit_rolls_back_artifact(tmp_path):
         with pytest.raises(Exception, match="audit unavailable"):
             add_evidence(connection, evidence(), audit_id="a1")
         assert connection.execute("SELECT COUNT(*) FROM evidence_artifacts").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def supplier_entity(supplier_id="s1"):
+    return SupplierEntity(
+        supplier_id=supplier_id, public_name="Example Pharma",
+        legal_name="Example Pharma Private Limited",
+        address="Hyderabad, Telangana, India", public_phone="+91 90000 00000",
+        website="https://example.org", source_status="publicly_listed",
+        created_at=NOW, updated_at=NOW,
+    )
+
+
+def test_create_supplier_lead_and_audit_atomically(tmp_path):
+    connection = db(tmp_path)
+    try:
+        connection.execute("DELETE FROM suppliers WHERE supplier_id='s1'")
+        connection.commit()
+        assert create_supplier(connection, supplier_entity(), actor_id="reviewer-1", audit_id="a-create") == "s1"
+        row = connection.execute("SELECT * FROM suppliers WHERE supplier_id='s1'").fetchone()
+        audit = connection.execute("SELECT * FROM supplier_audit_events WHERE audit_id='a-create'").fetchone()
+        assert row["current_review_status"] == "not_reviewed"
+        assert row["source_status"] == "publicly_listed"
+        assert audit["action"] == "supplier_created"
+        assert "no licence" in audit["change_summary"]
+    finally:
+        connection.close()
+
+
+def test_duplicate_supplier_creation_is_rejected_without_extra_audit(tmp_path):
+    connection = db(tmp_path)
+    try:
+        with pytest.raises(Exception):
+            create_supplier(connection, supplier_entity(), actor_id="reviewer-1", audit_id="a-create")
+        assert connection.execute("SELECT COUNT(*) FROM supplier_audit_events").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_supplier_creation_rolls_back_when_audit_fails(tmp_path):
+    connection = db(tmp_path)
+    try:
+        connection.execute("DELETE FROM suppliers WHERE supplier_id='s1'")
+        connection.execute("""CREATE TRIGGER reject_supplier_audit BEFORE INSERT ON supplier_audit_events
+            WHEN NEW.action='supplier_created'
+            BEGIN SELECT RAISE(ABORT,'audit unavailable'); END""")
+        connection.commit()
+        with pytest.raises(Exception, match="audit unavailable"):
+            create_supplier(connection, supplier_entity(), actor_id="reviewer-1", audit_id="a-create")
+        assert connection.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0] == 0
     finally:
         connection.close()
