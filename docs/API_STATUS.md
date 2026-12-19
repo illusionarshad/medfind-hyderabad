@@ -2,7 +2,7 @@
 
 ## Implemented
 
-A read-only FastAPI service exists in `api/medfind_api.py`.
+A read-only FastAPI service exists in `api/medfind_api.py`. It supports two explicit modes: server-side API-key authentication, and an optional local-only mode requiring both `MEDFIND_LOCAL_ONLY=1` and a literal loopback peer IP. The Windows launcher binds the local server to `127.0.0.1`.
 
 Routes:
 - `GET /v1/health` — confirms the private SQLite reference database is readable.
@@ -63,7 +63,7 @@ The API requires `MEDFIND_API_KEY` for search requests. The secret belongs only 
 - These are text-search categories only; they do not prove equivalent ingredients, strength, dosage form, route, pack or clinical interchangeability.
 - See [SEARCH_API_CONTRACT.md](SEARCH_API_CONTRACT.md) for the client contract and display requirements.
 
-## Run locally
+## Zero-cost Windows local app\n\nUse `START_MEDFIND_WINDOWS.bat` after extracting the repository ZIP. The launcher creates `.venv`, installs runtime dependencies, imports the official CDCI ZIP into the ignored `private-data/` folder and starts Uvicorn bound to `127.0.0.1:8765`. The local search UI is served at `/` only to loopback clients. The public GitHub Pages app is not connected to this database. See [ZERO_COST_LOCAL_INSTALL.md](ZERO_COST_LOCAL_INSTALL.md).\n\n## Run locally
 
 Install dependencies:
 
