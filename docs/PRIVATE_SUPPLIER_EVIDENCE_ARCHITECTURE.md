@@ -135,3 +135,7 @@ Tests cover every allowed transition, rejected transitions, missing reviewer rea
 ## 12. Supplier lead intake service
 
 `create_supplier()` in `api/supplier_review_service.py` now creates a validated supplier lead and its `supplier_created` audit event in one transaction. It preserves the supplied public-listing state and workflow status; creation does not infer legal identity, ODLS licence status, manufacturer authorisation or stock. Duplicate supplier IDs are rejected, and an audit-write failure rolls back the supplier row. The service remains internal, with no HTTP endpoint or populated live supplier database.
+
+## 13. Supplier profile updates
+
+`update_supplier()` now supports audited changes to public supplier profile fields. It requires the timestamp of the version the reviewer actually loaded and rejects stale updates using an optimistic compare-and-set guard. Profile changes and the `supplier_updated` audit record are committed atomically; an audit failure rolls the profile change back. The original creation timestamp is preserved. The operation does not change or imply licence, manufacturer-authorisation, product-availability or regulatory status. This remains an internal service function, not a public write endpoint.
