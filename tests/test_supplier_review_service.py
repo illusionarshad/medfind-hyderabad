@@ -130,7 +130,8 @@ def test_evidence_supersession_is_append_only_and_same_supplier(tmp_path):
         add_evidence(connection, evidence("e2", supersedes="e1"), audit_id="a2")
         assert connection.execute("SELECT COUNT(*) FROM evidence_artifacts").fetchone()[0] == 2
         assert connection.execute("SELECT evidence_summary FROM evidence_artifacts WHERE evidence_id='e1'").fetchone()[0].startswith("Human-reviewed")
-        assert connection.execute("SELECT action,previous_record_id FROM supplier_audit_events WHERE audit_id='a2'").fetchone() == ("evidence_superseded", "e1")
+        event = connection.execute("SELECT action,previous_record_id FROM supplier_audit_events WHERE audit_id='a2'").fetchone()
+        assert (event["action"], event["previous_record_id"]) == ("evidence_superseded", "e1")
         with pytest.raises(ValueError, match="already has"):
             add_evidence(connection, evidence("e3", supersedes="e1"), audit_id="a3")
     finally:
