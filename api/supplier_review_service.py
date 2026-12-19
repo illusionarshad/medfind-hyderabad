@@ -55,10 +55,13 @@ def change_review_status(
         old_status = row["current_review_status"]
         if new_status not in _ALLOWED_TRANSITIONS.get(old_status, set()):
             raise ValueError(f"review status transition not allowed: {old_status} -> {new_status}")
-        connection.execute(
-            "UPDATE suppliers SET current_review_status=?, updated_at=? WHERE supplier_id=?",
-            (new_status, timestamp, supplier_id),
+        updated = connection.execute(
+            """UPDATE suppliers SET current_review_status=?, updated_at=?
+            WHERE supplier_id=? AND current_review_status=?""",
+            (new_status, timestamp, supplier_id, old_status),
         )
+        if updated.rowcount != 1:
+            raise ValueError("supplier review status changed concurrently; reload before retrying")
         connection.execute(
             """INSERT INTO supplier_audit_events
             (audit_id,supplier_id,actor_id,action,record_type,record_id,occurred_at,change_summary)
