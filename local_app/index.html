@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b35">
+<title>MedFind Hyderabad — Local Medicine Search</title>
+<style>
+:root{color-scheme:light;--ink:#172b28;--muted:#63736f;--green:#123b35;--mint:#e7f3ef;--line:#dce7e3;--bg:#f5f8f7;--amber:#fff8e8;--amberline:#f0dfb4;--red:#8c2b22}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#123b35,#246b5e);color:white;padding:24px 18px 28px;border-radius:0 0 22px 22px}
+.wrap{max-width:900px;margin:auto}h1{font-size:28px;margin:5px 0}header p{margin:4px 0;color:#dcebe7}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.85}
+main{padding:18px 14px 40px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:17px;margin-bottom:14px;box-shadow:0 5px 18px #163c3210}
+label{display:block;font-weight:700;margin-bottom:6px}.field{width:100%;border:1px solid #cbd9d4;border-radius:11px;padding:13px;font:inherit;background:white;color:var(--ink)}
+button{border:0;border-radius:11px;padding:13px 17px;background:var(--green);color:white;font:inherit;font-weight:700;cursor:pointer}.searchrow{display:grid;grid-template-columns:1fr auto;gap:9px}.muted,.meta{font-size:13px;color:var(--muted)}.status{padding:10px 12px;border-radius:10px;background:var(--mint);font-size:13px;margin:10px 0}.warning{background:var(--amber);border:1px solid var(--amberline);padding:12px;border-radius:11px;font-size:13px;color:#5c4a1c}.error{background:#fff0ef;color:var(--red)}.result{border:1px solid var(--line);border-radius:13px;padding:14px;margin:12px 0}.result h3{font-size:17px;margin:0 0 4px}.tag{display:inline-block;border-radius:30px;background:var(--mint);color:var(--green);padding:3px 8px;font-size:11px;font-weight:700;margin:3px 4px 3px 0}.kv{margin:8px 0}.kv b{display:block;font-size:13px}.kv span{font-size:14px;overflow-wrap:anywhere}.gaps{font-size:13px;color:#674e19;padding-left:18px}.footer{font-size:12px;color:var(--muted);text-align:center;padding:6px 18px 24px}
+@media(max-width:540px){.searchrow{grid-template-columns:1fr}.searchrow button{width:100%}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="eyebrow">Private • Local device only</div><h1>MedFind Hyderabad</h1><p>Medicine brand and source-reference search</p></div></header>
+<main class="wrap">
+<section class="panel">
+<label for="query">Medicine brand, product or generic name</label>
+<div class="searchrow"><input class="field" id="query" autocomplete="off" placeholder="e.g. Safedox 200 mg, Dolo, imatinib mesylate"><button id="search">Search reference</button></div>
+<p class="muted">Use the name and any strength/form wording you know. This is text search, not a structured strength or pack filter.</p>
+<div id="health" class="status">Checking local reference service…</div>
+</section>
+<section id="output" class="panel" hidden aria-live="polite"></section>
+<section class="panel warning"><b>Important limitations</b><br>Reference identity only. CDCI source data may be incomplete or out of date. Match the physical pack, exact strength, dosage form and pack size before relying on a record. This tool does not provide dosage advice, substitution recommendations, current MRP, stock, or proof of authorised distributorship. Consult a qualified pharmacist for clinical questions. Do not enter patient or prescription information.</section>
+</main>
+<div class="footer">MedFind Hyderabad • Local-only search • Source: NRCeS/C-DAC CDCI Flat Files</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"");
+function addKV(parent,label,value){const box=document.createElement("div");box.className="kv";const b=document.createElement("b");b.textContent=label;const span=document.createElement("span");span.textContent=value||"Not supplied in source";box.append(b,span);parent.append(box)}
+function list(parent,items){const ul=document.createElement("ul");ul.className="gaps";(items||[]).forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.append(li)});parent.append(ul)}
+async function health(){try{const r=await fetch("/v1/health");if(!r.ok)throw new Error("HTTP "+r.status);const d=await r.json();$("health").textContent="Local reference database ready • "+d.source+" • read-only";}catch(e){$("health").classList.add("error");$("health").textContent="Reference service unavailable. Close this page and start MedFind again from START_MEDFIND_WINDOWS.bat.";}}
+function render(data){const out=$("output");out.replaceChildren();out.hidden=false;const h=document.createElement("h2");h.textContent=data.count+" text match(es) for “"+data.query+"”";out.append(h);const src=document.createElement("p");src.className="muted";src.textContent="Source: "+data.source;out.append(src);if(!data.count){const p=document.createElement("p");p.textContent="No text match in this reference release. This does not prove that the medicine does not exist.";out.append(p);return}
+(data.results||[]).forEach((r,i)=>{const card=document.createElement("article");card.className="result";const title=document.createElement("h3");title.textContent=(i+1)+". "+(r.brand_name||"Brand name not supplied");card.append(title);const tag=document.createElement("span");tag.className="tag";tag.textContent=(r.match_basis||"text_match").replaceAll("_"," ");card.append(tag);const partial=document.createElement("span");partial.className="tag";partial.textContent=r.source_identity_status||"source status not supplied";card.append(partial);
+addKV(card,"Product name",r.product_name);addKV(card,"Generic source wording",r.generic_name);addKV(card,"Ingredient names from source links",(r.composition_source_names||[]).join("; "));addKV(card,"Dosage form source links",(r.dose_forms||[]).join("; "));addKV(card,"Route source links",(r.route_names||[]).join("; "));addKV(card,"Source licence status",r.license_status);addKV(card,"Source update date",r.brand_source_updated);
+addKV(card,"National source supplier (not a Hyderabad distributor)",r.source_supplier_name);
+addKV(card,"Strength","Not separately structured in this source; do not infer from the name.");addKV(card,"Pack size","Not supplied in this source.");const gaps=document.createElement("div");const gh=document.createElement("b");gh.textContent="Identity gaps";gaps.append(gh);list(gaps,r.identity_gaps);card.append(gaps);const lim=document.createElement("details");const sum=document.createElement("summary");sum.textContent="Source limitations";lim.append(sum);list(lim,r.limitations);card.append(lim);out.append(card)});const disc=document.createElement("p");disc.className="warning";disc.textContent=data.disclaimer||"Reference only; not clinical advice.";out.append(disc)}
+async function search(){const query=$("query").value.trim();if(query.length<2){$("query").focus();return}const btn=$("search");btn.disabled=true;btn.textContent="Searching…";$("output").hidden=true;try{const r=await fetch("/v1/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,limit:30})});const data=await r.json();if(!r.ok)throw new Error(data.detail||"Search failed");render(data)}catch(e){$("output").hidden=false;$("output").textContent="Search unavailable: "+e.message}finally{btn.disabled=false;btn.textContent="Search reference"}}
+$("search").addEventListener("click",search);$("query").addEventListener("keydown",e=>{if(e.key==="Enter")search()});health();
+</script>
+</body></html>
