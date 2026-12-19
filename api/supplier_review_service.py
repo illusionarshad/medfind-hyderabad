@@ -7,7 +7,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from api.supplier_evidence_models import EvidenceArtifact
+from api.supplier_evidence_models import EvidenceArtifact, SupplierEntity
 
 _ALLOWED_TRANSITIONS = {
     "not_reviewed": {"in_review", "on_hold"},
@@ -29,6 +29,44 @@ def _required_text(value: str, field: str, maximum: int = 2000) -> str:
         raise ValueError(f"{field} must be nonblank and at most {maximum} characters")
     return cleaned
 
+
+
+def create_supplier(
+    connection: sqlite3.Connection,
+    supplier: SupplierEntity,
+    *,
+    actor_id: str,
+    audit_id: str,
+) -> str:
+    """Create a private supplier lead and audit event atomically."""
+    actor = _required_text(actor_id, "actor_id", 128)
+    aid = _required_text(audit_id, "audit_id", 128)
+    created = _timestamp(supplier.created_at)
+    updated = _timestamp(supplier.updated_at)
+    with connection:
+        connection.execute(
+            """INSERT INTO suppliers
+            (supplier_id,public_name,legal_name,address,public_phone,public_email,website,
+             source_status,current_review_status,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                supplier.supplier_id, supplier.public_name.strip(),
+                supplier.legal_name.strip() if supplier.legal_name else None,
+                supplier.address.strip() if supplier.address else None,
+                supplier.public_phone.strip() if supplier.public_phone else None,
+                supplier.public_email.strip() if supplier.public_email else None,
+                str(supplier.website) if supplier.website else None,
+                supplier.source_status, supplier.current_review_status, created, updated,
+            ),
+        )
+        connection.execute(
+            """INSERT INTO supplier_audit_events
+            (audit_id,supplier_id,actor_id,action,record_type,record_id,occurred_at,change_summary)
+            VALUES (?,?,?,'supplier_created','supplier',?,?,?)""",
+            (aid, supplier.supplier_id, actor, supplier.supplier_id, created,
+             "Supplier lead created; no licence, authorisation or availability claim is implied."),
+        )
+    return supplier.supplier_id
 
 def change_review_status(
     connection: sqlite3.Connection,
