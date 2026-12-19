@@ -213,6 +213,7 @@ def update_supplier(
                 supplier.legal_name.strip() if supplier.legal_name else None,
                 supplier.address.strip() if supplier.address else None,
                 supplier.public_phone.strip() if supplier.public_phone else None,
+                supplier.public_email.strip() if supplier.public_email else None,
                 str(supplier.website) if supplier.website else None,
                 supplier.source_status,
                 updated,
