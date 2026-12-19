@@ -361,3 +361,39 @@ def test_enriched_search_limits_disb_fanout_to_ten_results(reference_db):
         headers={"X-API-Key": "test-only-key"},
     )
     assert response.status_code == 422
+
+
+def test_local_only_mode_allows_loopback_search_without_browser_key(reference_db, monkeypatch):
+    monkeypatch.setattr(medfind_api, "API_KEY", "")
+    monkeypatch.setattr(medfind_api, "LOCAL_ONLY", True)
+    client = TestClient(medfind_api.app, client=("127.0.0.1", 54321))
+    response = client.post("/v1/search", json={"query": "Example"})
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
+
+
+def test_local_only_mode_rejects_non_loopback_clients(reference_db, monkeypatch):
+    monkeypatch.setattr(medfind_api, "API_KEY", "")
+    monkeypatch.setattr(medfind_api, "LOCAL_ONLY", True)
+    client = TestClient(medfind_api.app, client=("192.0.2.10", 54321))
+    response = client.post("/v1/search", json={"query": "Example"})
+    assert response.status_code == 503
+
+
+def test_local_app_is_only_served_to_loopback_clients(reference_db, monkeypatch, tmp_path):
+    app_file = tmp_path / "index.html"
+    app_file.write_text("<h1>Local MedFind</h1>", encoding="utf-8")
+    monkeypatch.setattr(medfind_api, "LOCAL_APP_PATH", app_file)
+    monkeypatch.setattr(medfind_api, "LOCAL_ONLY", True)
+    local = TestClient(medfind_api.app, client=("127.0.0.1", 54321))
+    remote = TestClient(medfind_api.app, client=("192.0.2.10", 54321))
+    assert local.get("/").status_code == 200
+    assert remote.get("/").status_code == 404
+
+
+def test_loopback_host_validation_rejects_hostnames_and_forwarded_ip():
+    assert medfind_api._is_loopback_host("127.0.0.1")
+    assert medfind_api._is_loopback_host("::1")
+    assert not medfind_api._is_loopback_host("localhost")
+    assert not medfind_api._is_loopback_host("192.0.2.1")
+    assert not medfind_api._is_loopback_host(None)
