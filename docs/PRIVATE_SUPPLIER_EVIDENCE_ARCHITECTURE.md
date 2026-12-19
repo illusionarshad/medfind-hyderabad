@@ -130,3 +130,8 @@ The queue is currently a library function with tests, not a public endpoint or d
 - Evidence insertion and its audit event are likewise atomic. The service changes only workflow status; it never infers ODLS validity, manufacturer authorisation, product availability or regulatory outcome.
 
 Tests cover every allowed transition, rejected transitions, missing reviewer reason/source, timezone enforcement, same-supplier supersession, immutable history and rollback when audit insertion fails. These are service-level tests, not a security review or production-readiness sign-off.
+
+
+## 12. Supplier lead intake service
+
+`create_supplier()` in `api/supplier_review_service.py` now creates a validated supplier lead and its `supplier_created` audit event in one transaction. It preserves the supplied public-listing state and workflow status; creation does not infer legal identity, ODLS licence status, manufacturer authorisation or stock. Duplicate supplier IDs are rejected, and an audit-write failure rolls back the supplier row. The service remains internal, with no HTTP endpoint or populated live supplier database.
